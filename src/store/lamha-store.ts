@@ -1,0 +1,550 @@
+"use client";
+
+import { create } from "zustand";
+import { distanceMeters, fareFromMeters, UNIVERSITY_LOCATION } from "@/lib/geo";
+import {
+  liveAcceptBooking,
+  liveCancelBooking,
+  liveCompleteTrip,
+  liveGrantAdminAccess,
+  liveInsertBooking,
+  liveInsertMessage,
+  liveInsertRating,
+  liveRejectBooking,
+  liveSetOnline,
+  liveSetSeats,
+  liveUpdateApplication,
+} from "@/lib/live-actions";
+import {
+  demoApplications,
+  demoDrivers,
+  demoMessages,
+  demoRatings,
+  demoTemporaryBooking,
+  demoTrips,
+  demoStudents,
+} from "@/lib/demo-data";
+import type {
+  AppMode,
+  AuthSession,
+  Booking,
+  Driver,
+  DriverApplication,
+  GeoPoint,
+  Message,
+  QuickConditionKey,
+  Rating,
+  Role,
+  Student,
+  Toast,
+  Trip,
+} from "@/lib/types";
+
+export const CURRENT_STUDENT_ID = "stu-1";
+export const CURRENT_DRIVER_ID = "drv-1";
+
+let idCounter = 0;
+const makeId = (prefix: string) => `${prefix}-${Date.now()}-${++idCounter}`;
+
+interface LamhaStore {
+  mode: AppMode;
+  role: Role;
+  session: AuthSession | null;
+  adminUnlocked: boolean;
+  students: Student[];
+  drivers: Driver[];
+  bookings: Booking[];
+  messages: Message[];
+  trips: Trip[];
+  ratings: Rating[];
+  applications: DriverApplication[];
+  toasts: Toast[];
+  currentStudentId: string;
+  currentDriverId: string;
+  pickup: GeoPoint | null;
+  pickupLabel: string;
+  destination: GeoPoint | null;
+  destinationLabel: string;
+  selectedDriverId: string | null;
+  activeConversationId: string | null;
+  pickingTarget: "pickup" | "destination" | null;
+  mapExpanded: boolean;
+
+  setMode: (mode: AppMode) => void;
+  setRole: (role: Role) => void;
+  setSession: (session: AuthSession | null) => void;
+  setAdminUnlocked: (unlocked: boolean) => void;
+  setPickup: (point: GeoPoint, label?: string) => void;
+  setDestination: (point: GeoPoint, label?: string) => void;
+  setPickupLabel: (label: string) => void;
+  setDestinationLabel: (label: string) => void;
+  setPickingTarget: (target: "pickup" | "destination" | null) => void;
+  selectDriver: (driverId: string | null) => void;
+  setMapExpanded: (expanded: boolean) => void;
+  setActorIds: (studentId?: string, driverId?: string) => void;
+  setLiveData: (data: {
+    drivers?: Driver[];
+    bookings?: Booking[];
+    students?: Student[];
+    ratings?: Rating[];
+    trips?: Trip[];
+    applications?: DriverApplication[];
+    messages?: Message[];
+    studentId?: string;
+    driverId?: string;
+  }) => void;
+
+  bookDriver: (
+    driverId: string,
+    conditions: QuickConditionKey[],
+    customNote: string,
+  ) => string | null;
+  sendMessage: (bookingId: string, body: string) => boolean;
+  grantAdminAccess: (bookingId: string) => void;
+  openConversation: (bookingId: string) => void;
+  acceptBooking: (bookingId: string) => boolean;
+  rejectBooking: (bookingId: string) => boolean;
+  cancelBooking: (bookingId: string) => void;
+  completeTripForDriver: (driverId: string) => void;
+  rateBooking: (bookingId: string, score: number, comment: string) => void;
+  setDriverOnline: (driverId: string, online: boolean) => void;
+  setAvailableSeats: (driverId: string, seats: number) => void;
+  addDemoRequest: () => void;
+  fillDriverSeats: (driverId: string) => void;
+
+  addApplication: (application: DriverApplication) => void;
+  approveApplication: (applicationId: string) => void;
+  rejectApplication: (applicationId: string, reason: string) => void;
+
+  pushToast: (title: string, detail: string | undefined, tone: Toast["tone"]) => void;
+  dismissToast: (id: string) => void;
+}
+
+const initialState = {
+  mode: (process.env.NEXT_PUBLIC_LAMHA_MODE === "live" ? "live" : "demo") as AppMode,
+  role: "student" as Role,
+  // جلسة تجريبية موثّقة مسبقاً حتى يمكن اختبار الحجز فوراً دون المرور بالبريد وOTP.
+  session: {
+    name: "نورة العتيبي",
+    email: "noura@birzeit.edu",
+    phone: "059 412 4567",
+    role: "student" as Role,
+    studentNumber: "24115",
+    emailVerified: true,
+    phoneVerified: true,
+  } satisfies AuthSession | null,
+  adminUnlocked: false,
+  students: demoStudents,
+  drivers: demoDrivers,
+  bookings: [demoTemporaryBooking],
+  messages: demoMessages,
+  trips: demoTrips,
+  ratings: demoRatings,
+  applications: demoApplications,
+  toasts: [] as Toast[],
+  currentStudentId: CURRENT_STUDENT_ID,
+  currentDriverId: CURRENT_DRIVER_ID,
+  pickup: demoStudents[0].location,
+  pickupLabel: "موقعي الحالي، سكن الطلبة",
+  destination: UNIVERSITY_LOCATION as GeoPoint | null,
+  destinationLabel: "جامعة بيرزيت، المبنى الأكاديمي",
+  selectedDriverId: null as string | null,
+  activeConversationId: null as string | null,
+  pickingTarget: null as "pickup" | "destination" | null,
+  mapExpanded: false,
+};
+
+export const useLamha = create<LamhaStore>((set, get) => ({
+  ...initialState,
+
+  setMode: (mode) => set({ mode }),
+  // الدور مقفل بعد التسجيل: لا يمكن تبديل لوحة الطالب بلوحة السائق من الواجهة.
+  setRole: (role) =>
+    set((current) => ({
+      role: current.session?.role ?? role,
+      mapExpanded: false,
+      pickingTarget: null,
+    })),
+  setSession: (session) =>
+    set({
+      session,
+      role: session?.role ?? "student",
+      adminUnlocked: false,
+      mapExpanded: false,
+      pickingTarget: null,
+    }),
+  setAdminUnlocked: (adminUnlocked) => set({ adminUnlocked }),
+  setPickup: (point, label) =>
+    set({ pickup: point, pickupLabel: label ?? "الموقع المحدد على الخريطة", pickingTarget: null }),
+  setDestination: (point, label) =>
+    set({ destination: point, destinationLabel: label ?? "الوجهة المحددة على الخريطة", pickingTarget: null }),
+  setPickupLabel: (pickupLabel) => set({ pickupLabel }),
+  setDestinationLabel: (destinationLabel) => set({ destinationLabel }),
+  setPickingTarget: (target) => set({ pickingTarget: target }),
+  selectDriver: (driverId) => set({ selectedDriverId: driverId }),
+  setMapExpanded: (mapExpanded) => set({ mapExpanded, pickingTarget: null }),
+  setActorIds: (studentId, driverId) => {
+    const next: Partial<LamhaStore> = {};
+    if (studentId) next.currentStudentId = studentId;
+    if (driverId) next.currentDriverId = driverId;
+    set(next);
+  },
+  setLiveData: (data) => set((current) => ({ ...current, ...data })),
+
+  pushToast: (title, detail, tone) => {
+    const toast: Toast = { id: makeId("toast"), title, detail, tone, createdAt: Date.now() };
+    set((state) => ({ toasts: [...state.toasts.slice(-3), toast] }));
+  },
+  dismissToast: (id) =>
+    set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
+
+  bookDriver: (driverId, conditions, customNote) => {
+    const state = get();
+    const driver = state.drivers.find((item) => item.id === driverId);
+    if (!driver || driver.availableSeats <= 0 || !driver.isOnline || driver.status !== "approved") {
+      state.pushToast("تعذّر إرسال الطلب", "السائق غير متاح حالياً. اختر سائقاً آخر.", "error");
+      return null;
+    }
+    if (!state.pickup || !state.destination) {
+      state.pushToast("حدّد المسار أولاً", "اختر موقع الانطلاق والوجهة قبل الحجز.", "error");
+      return null;
+    }
+    const bookingId = makeId("booking");
+    const tripDistance = distanceMeters(state.pickup, state.destination);
+    const booking: Booking = {
+      id: bookingId,
+      driverId,
+      studentId: state.currentStudentId,
+      pickup: state.pickup,
+      destination: state.destination,
+      pickupLabel: state.pickupLabel,
+      destinationLabel: state.destinationLabel,
+      conditions,
+      customNote: customNote.trim(),
+      distanceMeters: tripDistance,
+      fare: fareFromMeters(tripDistance),
+      status: "pending_approval",
+      createdAt: Date.now(),
+    };
+    set((current) => ({
+      bookings: [booking, ...current.bookings],
+      selectedDriverId: driverId,
+      activeConversationId: bookingId,
+    }));
+    if (state.mode === "live") {
+      void liveInsertBooking({
+        driverId,
+        studentId: state.currentStudentId,
+        pickup: state.pickup,
+        destination: state.destination,
+        conditions,
+        customNote,
+        distanceMeters: tripDistance,
+        fare: booking.fare,
+        pickupLabel: state.pickupLabel,
+        destinationLabel: state.destinationLabel,
+      });
+    }
+    state.pushToast("تم إرسال الطلب", `انتظر موافقة ${driver.name} على طلبك.`, "info");
+    return bookingId;
+  },
+
+  sendMessage: (bookingId, body) => {
+    const state = get();
+    const text = body.trim();
+    if (!text) return false;
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking) return false;
+    const isDriver = state.role === "driver";
+    const senderId = isDriver ? state.currentDriverId : state.currentStudentId;
+    const recipientId = isDriver ? booking.studentId : booking.driverId;
+    const message: Message = {
+      id: makeId("message"),
+      bookingId,
+      senderId,
+      recipientId,
+      body: text,
+      createdAt: Date.now(),
+    };
+    set((current) => ({ messages: [...current.messages, message] }));
+    if (state.mode === "live") {
+      void liveInsertMessage({ bookingId, senderId, recipientId, body: text });
+    }
+    return true;
+  },
+
+  grantAdminAccess: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || state.role !== "student") return;
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, adminAccessGranted: true } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveGrantAdminAccess(bookingId);
+    state.pushToast("تم منح الصلاحية", "يمكن للمشرف الاطلاع على هذه المحادثة فقط.", "success");
+  },
+
+  openConversation: (bookingId) => set({ activeConversationId: bookingId }),
+
+  acceptBooking: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "pending_approval") return false;
+    const driver = state.drivers.find((item) => item.id === booking.driverId);
+    if (!driver || driver.availableSeats <= 0) {
+      state.pushToast("لا توجد مقاعد كافية", "زّد عدد المقاعد المتاحة قبل قبول الطلب.", "error");
+      return false;
+    }
+    const tripId = makeId("trip");
+    set((current) => ({
+      drivers: current.drivers.map((item) =>
+        item.id === booking.driverId
+          ? { ...item, availableSeats: item.availableSeats - 1 }
+          : item,
+      ),
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId
+          ? { ...item, status: "accepted" as const, respondedAt: Date.now(), tripId }
+          : item,
+      ),
+      trips: [
+        ...current.trips,
+        { id: tripId, driverId: booking.driverId, status: "scheduled" as const, startedAt: Date.now() },
+      ],
+    }));
+    if (state.mode === "live") void liveAcceptBooking(bookingId);
+    const student = state.students.find((item) => item.id === booking.studentId);
+    state.pushToast("تم قبول الطلب", `أُضيف ${student?.name ?? "الطالب"} إلى ركابك.`, "success");
+    return true;
+  },
+
+  rejectBooking: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "pending_approval") return false;
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId
+          ? { ...item, status: "rejected" as const, respondedAt: Date.now() }
+          : item,
+      ),
+    }));
+    if (state.mode === "live") void liveRejectBooking(bookingId);
+    state.pushToast("تم رفض الطلب", "يمكن للطالب الآن اختيار سائق آخر.", "info");
+    return true;
+  },
+
+  cancelBooking: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || !["pending_approval", "accepted"].includes(booking.status)) return;
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, status: "cancelled" as const } : item,
+      ),
+      drivers:
+        booking.status === "accepted"
+          ? current.drivers.map((item) =>
+              item.id === booking.driverId
+                ? {
+                    ...item,
+                    availableSeats: Math.min(item.totalSeats, item.availableSeats + 1),
+                  }
+                : item,
+            )
+          : current.drivers,
+    }));
+    if (state.mode === "live") void liveCancelBooking(bookingId);
+    state.pushToast("تم إلغاء الحجز", "أُخلي الطلب من قائمة السائق.", "info");
+  },
+
+  completeTripForDriver: (driverId) => {
+    const state = get();
+    const accepted = state.bookings.filter(
+      (booking) => booking.driverId === driverId && booking.status === "accepted",
+    );
+    if (accepted.length === 0) {
+      state.pushToast("لا توجد رحلة نشطة", "قبول طلب واحد على الأقل قبل إنهاء الرحلة.", "error");
+      return;
+    }
+    const now = Date.now();
+    set((current) => ({
+      bookings: current.bookings.map((booking) =>
+        booking.driverId === driverId && booking.status === "accepted"
+          ? { ...booking, status: "completed" as const, completedAt: now }
+          : booking,
+      ),
+      trips: current.trips.map((trip) =>
+        trip.driverId === driverId && trip.status !== "completed"
+          ? { ...trip, status: "completed" as const, completedAt: now }
+          : trip,
+      ),
+    }));
+    if (state.mode === "live") {
+      const trip = state.trips.find(
+        (item) => item.driverId === driverId && item.status !== "completed",
+      );
+      if (trip) void liveCompleteTrip(trip.id);
+    }
+    state.pushToast("انتهت الرحلة", "يمكن للطلاب الآن تقييم رحلتهم.", "success");
+  },
+
+  rateBooking: (bookingId, score, comment) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "completed") return;
+    const rating: Rating = {
+      id: makeId("rating"),
+      bookingId,
+      driverId: booking.driverId,
+      studentId: booking.studentId,
+      score,
+      comment: comment.trim(),
+      createdAt: Date.now(),
+    };
+    set((current) => ({
+      ratings: [rating, ...current.ratings],
+      drivers: current.drivers.map((driver) => {
+        if (driver.id !== booking.driverId) return driver;
+        const alreadyRated = current.ratings.some(
+          (item) => item.bookingId === bookingId && item.driverId === driver.id,
+        );
+        const sum = driver.ratingAverage * driver.ratingCount + score;
+        const count = driver.ratingCount + (alreadyRated ? 0 : 1);
+        return {
+          ...driver,
+          ratingCount: count,
+          ratingAverage: Number((sum / Math.max(1, count)).toFixed(1)),
+        };
+      }),
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, status: "completed" as const } : item,
+      ),
+    }));
+    if (state.mode === "live") {
+      void liveInsertRating({
+        bookingId,
+        driverId: booking.driverId,
+        studentId: booking.studentId,
+        score,
+        comment,
+      });
+    }
+    state.pushToast("شكراً لتقييمك", "ظهر التقييم فوراً في ملف السائق وبطاقته.", "success");
+  },
+
+  setDriverOnline: (driverId, online) => {
+    set((current) => ({
+      drivers: current.drivers.map((driver) =>
+        driver.id === driverId ? { ...driver, isOnline: online } : driver,
+      ),
+    }));
+    if (get().mode === "live") void liveSetOnline(driverId, online);
+  },
+
+  setAvailableSeats: (driverId, seats) => {
+    set((current) => ({
+      drivers: current.drivers.map((driver) =>
+        driver.id === driverId
+          ? {
+              ...driver,
+              availableSeats: Math.max(0, Math.min(driver.totalSeats, Math.round(seats))),
+            }
+          : driver,
+      ),
+    }));
+    if (get().mode === "live") void liveSetSeats(driverId, seats);
+  },
+
+  fillDriverSeats: (driverId) => {
+    const driver = get().drivers.find((item) => item.id === driverId);
+    if (!driver) return;
+    set((current) => ({
+      drivers: current.drivers.map((item) =>
+        item.id === driverId ? { ...item, availableSeats: 0 } : item,
+      ),
+    }));
+    get().pushToast("امتلأت السيارة", "اختفت السيارة فوراً من قائمة الطلاب والخريطة.", "info");
+  },
+
+  addDemoRequest: () => {
+    const state = get();
+    const student = state.students.find((item) => item.id !== state.currentStudentId);
+    if (!student) return;
+    const demoDistance = distanceMeters(student.location, UNIVERSITY_LOCATION);
+    const request: Booking = {
+      id: makeId("booking"),
+      driverId: state.currentDriverId,
+      studentId: student.id,
+      pickup: student.location,
+      destination: UNIVERSITY_LOCATION,
+      pickupLabel: `موقع ${student.name}`,
+      destinationLabel: "جامعة بيرزيت، المبنى الأكاديمي",
+      conditions: ["ac_on", "quiet_ride"],
+      customNote: "هل يمكنك الانتظار عشر دقائق عند بوابة السكن؟",
+      distanceMeters: demoDistance,
+      fare: fareFromMeters(demoDistance),
+      status: "pending_approval",
+      createdAt: Date.now(),
+    };
+    set((current) => ({ bookings: [request, ...current.bookings] }));
+    state.pushToast("طلب جديد", `وصل طلب من ${student.name}.`, "info");
+  },
+
+  addApplication: (application) => {
+    set((current) => ({ applications: [application, ...current.applications] }));
+    get().pushToast("تم إرسال الطلب", "ستظهر الوثائق للمراجعة في لوحة المشرف.", "success");
+  },
+
+  approveApplication: (applicationId) => {
+    const state = get();
+    const application = state.applications.find((item) => item.id === applicationId);
+    if (!application) return;
+    const driver: Driver = {
+      id: `drv-${application.id}`,
+      name: application.name,
+      email: application.email,
+      phone: application.phone,
+      vehicleType: application.vehicleType,
+      vehicleModel: application.vehicleModel,
+      plate: application.plate,
+      vehicleColor: "#0F766E",
+      vehiclePhoto: application.documents.vehiclePhoto,
+      totalSeats: application.totalSeats,
+      availableSeats: application.totalSeats,
+      ratingAverage: 0,
+      ratingCount: 0,
+      status: "approved",
+      isOnline: true,
+      location: {
+        lat: UNIVERSITY_LOCATION.lat + (Math.random() - 0.5) * 0.03,
+        lng: UNIVERSITY_LOCATION.lng + (Math.random() - 0.5) * 0.04,
+      },
+      completedTrips: 0,
+      about: "سائق جديد في لمحة، مرحباً بك في أول رحلة.",
+    };
+    set((current) => ({
+      applications: current.applications.map((item) =>
+        item.id === applicationId ? { ...item, status: "approved" as const } : item,
+      ),
+      drivers: [driver, ...current.drivers],
+    }));
+    if (state.mode === "live") void liveUpdateApplication(applicationId, "approved");
+    state.pushToast("تم اعتماد السائق", `أصبح ${application.name} ظاهراً للطلاب.`, "success");
+  },
+
+  rejectApplication: (applicationId, reason) => {
+    const state = get();
+    set((current) => ({
+      applications: current.applications.map((item) =>
+        item.id === applicationId
+          ? { ...item, status: "rejected" as const, rejectionReason: reason }
+          : item,
+      ),
+    }));
+    if (state.mode === "live") void liveUpdateApplication(applicationId, "rejected", reason);
+    state.pushToast("تم رفض الطلب", "أُرسل سبب الرفض إلى السائق.", "info");
+  },
+}));

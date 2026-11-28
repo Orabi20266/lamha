@@ -1,0 +1,105 @@
+import type { GeoPoint } from "./types";
+
+// حدود الخريطة حول فلسطين (رام الله / بيرزيت / البيرة).
+export const MAP_BOUNDS = {
+  minLat: 31.83,
+  maxLat: 32.06,
+  minLng: 35.08,
+  maxLng: 35.32,
+};
+
+export const PALESTINE_CENTER = { lat: 31.9589, lng: 35.1886 };
+export const UNIVERSITY_LOCATION = { lat: 31.9589, lng: 35.1886 };
+export const UNIVERSITY_NAME = "جامعة بيرزيت";
+
+export const WORLD_WIDTH = 1200;
+export const WORLD_HEIGHT = 900;
+
+export function toWorld(point: GeoPoint) {
+  return {
+    x: ((point.lng - MAP_BOUNDS.minLng) / (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng)) * WORLD_WIDTH,
+    y: ((MAP_BOUNDS.maxLat - point.lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * WORLD_HEIGHT,
+  };
+}
+
+export function fromWorld(x: number, y: number): GeoPoint {
+  return {
+    lng: MAP_BOUNDS.minLng + (x / WORLD_WIDTH) * (MAP_BOUNDS.maxLng - MAP_BOUNDS.minLng),
+    lat: MAP_BOUNDS.maxLat - (y / WORLD_HEIGHT) * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat),
+  };
+}
+
+export function distanceMeters(a: GeoPoint, b: GeoPoint) {
+  const earthRadius = 6_371_000;
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadius * Math.asin(Math.sqrt(h));
+}
+
+export function formatDistance(meters: number) {
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} م`;
+  return `${(meters / 1000).toFixed(1)} كم`;
+}
+
+/** أجرة تقديرية: 3 شواكل + 2.5 شيكل لكل كم بعد أول كيلومترين. */
+export function fareFromMeters(meters: number) {
+  const kilometers = Math.max(0, meters / 1000);
+  return Number((3 + Math.max(0, kilometers - 2) * 2.5).toFixed(2));
+}
+
+export function formatFare(amount: number) {
+  return `${amount.toFixed(2)} ₪`;
+}
+
+/** يقرأ موقع المتصفح، ويعود إلى مركز فلسطين إذا رفض المستخدم أو تعذّر تحديد الموقع. */
+export function getCurrentPosition(): Promise<GeoPoint> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    return Promise.resolve(UNIVERSITY_LOCATION);
+  }
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
+      () => resolve(UNIVERSITY_LOCATION),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 },
+    );
+  });
+}
+
+/** صياغة عربية طبيعية لعدد المقاعد المتبقية. */
+export function remainingSeatsPhrase(remaining: number, total: number) {
+  const phrase =
+    remaining === 0
+      ? "لا مقاعد متبقية"
+      : remaining === 1
+        ? "متبقٍ مقعد واحد"
+        : remaining === 2
+          ? "متبقي مقعدان"
+          : remaining <= 10
+            ? `متبقية ${remaining} مقاعد`
+            : `متبقي ${remaining} مقعداً`;
+  return `${phrase} من ${total}`;
+}
+
+export function formatTime(timestamp: number) {
+  return new Intl.DateTimeFormat("ar-SA", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(timestamp);
+}
+
+export function formatRelativeTime(timestamp: number) {
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return "الآن";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `قبل ${minutes} دقيقة`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `قبل ${hours} ساعة`;
+  return `قبل ${Math.floor(hours / 24)} يوم`;
+}

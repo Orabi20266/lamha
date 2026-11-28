@@ -1,0 +1,141 @@
+export type Role = "student" | "driver" | "admin";
+export type AppMode = "demo" | "live";
+
+export type QuickConditionKey =
+  | "ac_on"
+  | "radio_off"
+  | "no_smoking"
+  | "quiet_ride";
+
+export type BookingStatus =
+  | "pending_approval"
+  | "accepted"
+  | "rejected"
+  | "cancelled"
+  | "completed";
+
+export type DriverVerification = "pending" | "approved" | "rejected" | "suspended";
+export type TripStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  studentNumber: string;
+  studentCard: string;
+  location: GeoPoint;
+  verified: boolean;
+}
+
+export interface Driver {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  vehicleType: string;
+  vehicleModel: string;
+  plate: string;
+  vehicleColor: string;
+  vehiclePhoto: string;
+  totalSeats: number;
+  availableSeats: number;
+  ratingAverage: number;
+  ratingCount: number;
+  status: DriverVerification;
+  isOnline: boolean;
+  location: GeoPoint;
+  completedTrips: number;
+  about: string;
+}
+
+export interface Booking {
+  id: string;
+  driverId: string;
+  studentId: string;
+  pickup: GeoPoint;
+  destination: GeoPoint;
+  pickupLabel: string;
+  destinationLabel: string;
+  conditions: QuickConditionKey[];
+  customNote: string;
+  distanceMeters: number;
+  fare: number;
+  adminAccessGranted?: boolean;
+  status: BookingStatus;
+  createdAt: number;
+  respondedAt?: number;
+  completedAt?: number;
+  tripId?: string;
+}
+
+export interface Trip {
+  id: string;
+  driverId: string;
+  status: TripStatus;
+  startedAt: number;
+  completedAt?: number;
+}
+
+export interface Message {
+  id: string;
+  bookingId: string;
+  senderId: string;
+  recipientId: string;
+  body: string;
+  createdAt: number;
+}
+
+export interface Rating {
+  id: string;
+  bookingId: string;
+  driverId: string;
+  studentId: string;
+  score: number;
+  comment: string;
+  createdAt: number;
+}
+
+export interface DriverApplication {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  vehicleType: string;
+  vehicleModel: string;
+  plate: string;
+  totalSeats: number;
+  documents: {
+    idDocument: string;
+    drivingLicense: string;
+    vehicleRegistration: string;
+    vehiclePhoto: string;
+  };
+  status: "pending" | "approved" | "rejected";
+  rejectionReason?: string;
+  submittedAt: number;
+}
+
+export interface Toast {
+  id: string;
+  title: string;
+  detail?: string;
+  tone: "success" | "info" | "error";
+  createdAt: number;
+}
+
+export interface AuthSession {
+  name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  studentNumber?: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+}

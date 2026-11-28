@@ -1,0 +1,93 @@
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Cairo", "Tajawal", system-ui, sans-serif;
+  --color-navy-950: #070b14;
+  --color-navy-900: #0e1729;
+  --color-navy-800: #1b2941;
+  --color-navy-700: #2c3c56;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+  /* منع ارتداد الصفحة أثناء سحب الخريطة أو القائمة السفلية على الهاتف. */
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: #f6f8fb;
+  color: var(--color-navy-900);
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.ease-lamha {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer components {
+  .heading-5 {
+    @apply text-2xl font-semibold leading-8;
+  }
+  .heading-6 {
+    @apply text-xl font-semibold leading-7;
+  }
+  .title-2 {
+    @apply text-lg font-medium leading-7;
+  }
+  .title-3 {
+    @apply text-base font-medium leading-6;
+  }
+  .title-4 {
+    @apply text-sm font-medium leading-5;
+  }
+  .body-4 {
+    @apply text-sm font-semibold leading-5;
+  }
+  .body-6 {
+    @apply text-sm font-normal leading-5;
+  }
+  .caption-1 {
+    @apply text-sm font-medium leading-5;
+  }
+  .caption-2 {
+    @apply text-sm font-normal leading-5;
+  }
+  .caption-3 {
+    @apply text-xs font-semibold leading-4;
+  }
+  .caption-5 {
+    @apply text-xs font-normal leading-4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
