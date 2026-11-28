@@ -1,4 +1,4 @@
-:HL["/lamha/_next/static/chunks/1lh1dlk96318k.css","style"]
+:HL["/lamha/_next/static/chunks/2nlnimii1nvtl.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"UeiYMZGDXIW9yfNSdwpvg","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"BTFv6hpp9W-g4h6Y-e95Z","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
