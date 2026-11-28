@@ -2,6 +2,26 @@
 
 let loader: Promise<void> | null = null;
 
+/** الموقع والتكبير مأخوذان من رابط Google Maps الرئيسي الذي حدّده المستخدم. */
+export const MAIN_MAP_CENTER = { lat: 31.62112, lng: 35.0355456 };
+export const MAIN_MAP_ZOOM = 14;
+
+/** الرابط الأصلي الذي حدّده المستخدم، لفتح الخريطة الكاملة في تبويب جديد. */
+export const GOOGLE_MAPS_MAIN_LINK =
+  "https://www.google.com/maps/@31.62112,35.0355456,14z?entry=ttu&g_ep=EgoyMDI2MTEyMy4wIKXMDSoASAFQAw%3D%3D";
+
+/** عنوان تضمين بلا مفتاح، مولّد من خيار «مشاركة الخريطة أو تضمينها» في Google Maps. */
+const EMBED_PB =
+  "!1m10!1m8!1m3!1d27179.718946410103!2d35.0355456!3d31.62112!3m2!1i1024!2i768!4f13.1!5e0!3m2!1sar!2s!4v1795879644708!5m2!1sar!2s";
+
+/** ينشئ رابط تضمين يعرض المركز والتكبير المطلوبين دون API key. */
+export function googleEmbedUrl(center: { lat: number; lng: number } = MAIN_MAP_CENTER, zoom = MAIN_MAP_ZOOM) {
+  const pb = EMBED_PB.replace(/!2d[^!]*/, `!2d${center.lng}`)
+    .replace(/!3d[^!]*/, `!3d${center.lat}`)
+    .replace(/!4f[^!]*/, `!4f${Math.round(zoom)}.1`);
+  return `https://www.google.com/maps/embed?pb=${pb}`;
+}
+
 export function googleMapsKey() {
   return process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
 }

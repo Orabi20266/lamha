@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CarFront,
   Crosshair,
+  ExternalLink,
   Flag,
   LocateFixed,
   Maximize2,
@@ -12,9 +13,16 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { isGoogleMapsConfigured, reverseGeocode, loadGoogleMaps } from "@/lib/google-maps";
 import {
-  PALESTINE_CENTER,
+  GOOGLE_MAPS_MAIN_LINK,
+  MAIN_MAP_CENTER,
+  MAIN_MAP_ZOOM,
+  googleEmbedUrl,
+  isGoogleMapsConfigured,
+  reverseGeocode,
+  loadGoogleMaps,
+} from "@/lib/google-maps";
+import {
   UNIVERSITY_LOCATION,
   UNIVERSITY_NAME,
   formatDistance,
@@ -139,6 +147,44 @@ function MapControls({
       <button className={cn(controlClass, "rounded-xl")} onClick={onExpand} aria-label={expanded ? "العودة للعرض المقسّم" : "توسيع الخريطة"}>
         <Maximize2 size={18} />
       </button>
+    </div>
+  );
+}
+
+/** الخريطة الرئيسية: تضمين Google Maps بالموقع والتكبير اللذين حدّدهما المستخدم، دون حاجة إلى مفتاح API. */
+function GoogleEmbedMap() {
+  const { mapExpanded, setMapExpanded } = useLamha();
+  const src = useMemo(() => googleEmbedUrl(), []);
+
+  return (
+    <div className="absolute inset-0">
+      <iframe
+        title="خارطة Google الرئيسية"
+        src={src}
+        className="h-full w-full border-0"
+        loading="eager"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+      />
+      <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
+        <a
+          href={GOOGLE_MAPS_MAIN_LINK}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-medium text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        >
+          فتح في خرائط Google
+          <ExternalLink size={14} />
+        </a>
+        <button
+          type="button"
+          onClick={() => setMapExpanded(!mapExpanded)}
+          aria-label={mapExpanded ? "العودة للعرض المقسّم" : "توسيع الخريطة"}
+          className="grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:h-10 md:w-10"
+        >
+          <Maximize2 size={18} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -393,7 +439,7 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
     if (!map) return;
     map.setZoom(Math.min(20, Math.max(3, (map.getZoom() ?? 13) + delta)));
   };
-  const recenter = () => mapRef.current?.panTo(PALESTINE_CENTER);
+  const recenter = () => mapRef.current?.panTo(MAIN_MAP_CENTER);
   const locate = () => {
     void getCurrentPosition()
       .then((point) => {
@@ -411,8 +457,8 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
       .then(() => {
         if (cancelled || !containerRef.current || mapRef.current) return;
         mapRef.current = new (window as any).google.maps.Map(containerRef.current, {
-          center: PALESTINE_CENTER,
-          zoom: window.innerWidth < 768 ? 14 : 13,
+          center: MAIN_MAP_CENTER,
+          zoom: MAIN_MAP_ZOOM,
           region: "PS",
           language: "ar",
           mapTypeId: "roadmap",
@@ -513,6 +559,7 @@ export function MapView() {
     selectedDriverId,
     bookings,
     currentDriverId,
+    pickingTarget,
   } = useLamha();
   const markers = useMarkers();
   const googleEnabled = isGoogleMapsConfigured();
@@ -532,9 +579,10 @@ export function MapView() {
     return null;
   }, [role, drivers, selectedDriverId, pickup, destination, bookings, currentDriverId]);
 
-  return googleEnabled ? (
-    <GoogleMapView markers={markers} route={route} />
-  ) : (
-    <DemoMap markers={markers} route={route} />
-  );
+  if (googleEnabled) return <GoogleMapView markers={markers} route={route} />;
+
+  // أثناء اختيار نقطة على الخريطة نُظهر الخريطة التفاعلية، ثم نعود إلى تضمين Google Maps.
+  if (pickingTarget) return <DemoMap markers={markers} route={route} />;
+
+  return <GoogleEmbedMap />;
 }
