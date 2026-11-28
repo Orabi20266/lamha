@@ -1,3 +1,3 @@
-:HL["/lamha/_next/static/chunks/1hjbr120-beah.css","style"]
+:HL["/lamha/_next/static/chunks/1lh1dlk96318k.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"dAlp6B20RPHtmngTf-BKX","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"UeiYMZGDXIW9yfNSdwpvg","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
