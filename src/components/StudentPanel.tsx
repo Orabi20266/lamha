@@ -21,6 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CONDITION_OPTIONS, conditionIcon, conditionLabel } from "@/lib/conditions";
+import { searchPlaces, type PlaceResult } from "@/lib/free-geocode";
 import {
   MAP_BOUNDS,
   QUICK_LOCATIONS,
@@ -71,6 +72,9 @@ function RoutePicker() {
   const destinationRef = useRef<HTMLInputElement>(null);
   const googleEnabled = isGoogleMapsConfigured();
   const [quickTarget, setQuickTarget] = useState<"pickup" | "destination">("pickup");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     if (!googleEnabled || !pickupRef.current || !destinationRef.current) return;
@@ -111,6 +115,34 @@ function RoutePicker() {
     };
   }, [googleEnabled, setPickup, setDestination]);
 
+  // بحث مجاني بلا مفتاح، يعمل حتى على GitHub Pages.
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSearching(true);
+      void searchPlaces(query, controller.signal)
+        .then((results) => {
+          if (!controller.signal.aborted) setSearchResults(results);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setSearchResults([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
   const useMyLocation = () => {
     void getCurrentPosition().then((point) => {
       setPickup(point, "موقعي الحالي عبر GPS");
@@ -122,6 +154,14 @@ function RoutePicker() {
     if (quickTarget === "pickup") setPickup(item.point, item.label);
     else setDestination(item.point, item.label);
     pushToast("تم تحديد الموقع", `${item.label} · ظهر الآن على خريطة Google.`, "success");
+  };
+
+  const applySearchResult = (item: PlaceResult) => {
+    if (quickTarget === "pickup") setPickup(item.point, item.label);
+    else setDestination(item.point, item.label);
+    setSearchQuery("");
+    setSearchResults([]);
+    pushToast("تم تحديد الموقع", `${item.label} · ${item.point.lat.toFixed(5)}, ${item.point.lng.toFixed(5)}`, "success");
   };
 
   const tripDistance = pickup && destination ? distanceMeters(pickup, destination) : 0;
@@ -243,6 +283,38 @@ function RoutePicker() {
           ))}
         </div>
       </div>
+      <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <Navigation size={15} className="shrink-0 text-slate-400" />
+        <input
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          aria-label="بحث عن مكان أو عنوان"
+          placeholder={`ابحث عن ${quickTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"} بالاسم (بدون مفتاح)`}
+          className="min-w-0 flex-1 bg-transparent text-sm text-navy-900 outline-none placeholder:text-slate-400"
+        />
+        {searching && <LoaderCircle size={16} className="animate-spin text-emerald-600" />}
+      </div>
+      {searchResults.length > 0 && (
+        <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+          {searchResults.map((item, index) => (
+            <button
+              key={`${item.label}-${index}`}
+              type="button"
+              onClick={() => applySearchResult(item)}
+              className="flex w-full items-start gap-2 border-b border-slate-100 px-3 py-2 text-right text-sm text-navy-800 last:border-0 hover:bg-emerald-50"
+            >
+              <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span dir="ltr" className="caption-5 shrink-0 text-slate-400">
+                {item.point.lat.toFixed(4)}, {item.point.lng.toFixed(4)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {searchQuery.trim().length >= 2 && !searching && searchResults.length === 0 && (
+        <p className="caption-2 mt-1 text-slate-500">لا توجد نتائج مطابقة. جرّب اسماً أقصر أو استخدم الخريطة.</p>
+      )}
       {!pickup || !destination ? (
         <p className="caption-2 mt-2 text-amber-700">حدّد موقعك والوجهة لعرض السائقين القريبين.</p>
       ) : (
