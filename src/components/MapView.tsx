@@ -151,14 +151,24 @@ function MapControls({
   );
 }
 
-/** الخريطة الرئيسية: تضمين Google Maps بالموقع والتكبير اللذين حدّدهما المستخدم، دون حاجة إلى مفتاح API. */
+/** الخريطة الرئيسية: تضمين Google Maps مع إبراز الموقع المختار أو الموقع المباشر للسائق في المنتصف. */
 function GoogleEmbedMap() {
-  const { mapExpanded, setMapExpanded } = useLamha();
-  const src = useMemo(() => googleEmbedUrl(), []);
+  const { mapExpanded, setMapExpanded, mapFocus, clearMapFocus } = useLamha();
+  const src = useMemo(
+    () => googleEmbedUrl(mapFocus?.point ?? MAIN_MAP_CENTER, MAIN_MAP_ZOOM),
+    [mapFocus],
+  );
+  const focusConfig = {
+    driver: { icon: CarFront, bg: "bg-emerald-500" },
+    destination: { icon: Flag, bg: "bg-amber-500" },
+    pickup: { icon: UserRound, bg: "bg-sky-600" },
+  }[mapFocus?.kind ?? "pickup"];
+  const FocusIcon = focusConfig.icon;
 
   return (
     <div className="absolute inset-0">
       <iframe
+        key={src}
         title="خارطة Google الرئيسية"
         src={src}
         className="h-full w-full border-0"
@@ -166,7 +176,23 @@ function GoogleEmbedMap() {
         referrerPolicy="strict-origin-when-cross-origin"
         allowFullScreen
       />
-      <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
+      {mapFocus && (
+        <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-full">
+          <div className="flex flex-col items-center">
+            <span className={cn("caption-3 mb-2 max-w-[70vw] truncate rounded-lg px-3 py-1.5 text-white shadow-lg", focusConfig.bg)}>
+              {mapFocus.label}
+            </span>
+            <span className={cn("relative grid h-12 w-12 place-items-center rounded-full text-white shadow-xl ring-4 ring-white", focusConfig.bg)}>
+              {mapFocus.kind === "driver" && (
+                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-60" />
+              )}
+              <FocusIcon size={21} strokeWidth={2.3} className="relative" />
+            </span>
+            <span className="h-3 w-3 -translate-y-1 rotate-45 bg-white/80" />
+          </div>
+        </div>
+      )}
+      <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
         <a
           href={GOOGLE_MAPS_MAIN_LINK}
           target="_blank"
@@ -176,6 +202,17 @@ function GoogleEmbedMap() {
           فتح في خرائط Google
           <ExternalLink size={14} />
         </a>
+        {mapFocus && (
+          <button
+            type="button"
+            onClick={clearMapFocus}
+            aria-label="العودة إلى الخريطة الرئيسية"
+            title="العودة إلى الخريطة الرئيسية"
+            className="grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:h-10 md:w-10"
+          >
+            <Crosshair size={17} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMapExpanded(!mapExpanded)}
@@ -425,11 +462,12 @@ function DemoMap({ markers, route }: { markers: MapMarker[]; route: [GeoPoint, G
 }
 
 function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPoint, GeoPoint] | null }) {
-  const { mapExpanded, setMapExpanded, pickingTarget, setPickup, setDestination, pushToast } = useLamha();
+  const { mapExpanded, setMapExpanded, pickingTarget, setPickup, setDestination, pushToast, mapFocus } = useLamha();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const routeRef = useRef<any>(null);
+  const focusCircleRef = useRef<any>(null);
   const pickingTargetRef = useRef(pickingTarget);
   pickingTargetRef.current = pickingTarget;
   const [error, setError] = useState("");
@@ -439,7 +477,7 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
     if (!map) return;
     map.setZoom(Math.min(20, Math.max(3, (map.getZoom() ?? 13) + delta)));
   };
-  const recenter = () => mapRef.current?.panTo(MAIN_MAP_CENTER);
+  const recenter = () => mapRef.current?.panTo(mapFocus?.point ?? MAIN_MAP_CENTER);
   const locate = () => {
     void getCurrentPosition()
       .then((point) => {
@@ -487,6 +525,10 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
   }, [setPickup, setDestination]);
 
   useEffect(() => {
+    if (mapFocus && mapRef.current) mapRef.current.panTo(mapFocus.point);
+  }, [mapFocus]);
+
+  useEffect(() => {
     const map = mapRef.current;
     const google = (window as any).google;
     if (!map || !google) return;
@@ -498,22 +540,42 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
         pickup: "#0284C7",
         destination: "#F59E0B",
       };
+      const focused =
+        mapFocus?.kind === "driver"
+          ? marker.id === mapFocus.id
+          : mapFocus !== null && mapFocus.kind === marker.kind && marker.id === mapFocus.kind;
       const instance = new google.maps.Marker({
         position: marker.point,
         map,
         title: marker.label,
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
-          scale: 9,
+          scale: focused ? 13 : 9,
           fillColor: pins[marker.kind],
           fillOpacity: 1,
-          strokeColor: "#ffffff",
-          strokeWeight: 3,
+          strokeColor: focused ? "#0F172A" : "#ffffff",
+          strokeWeight: focused ? 4 : 3,
         },
       });
       if (marker.onClick) instance.addListener("click", marker.onClick);
       return instance;
     });
+    focusCircleRef.current?.setMap(null);
+    if (mapFocus?.kind === "driver") {
+      const focusedDriver = markers.find((marker) => marker.id === mapFocus.id);
+      if (focusedDriver) {
+        focusCircleRef.current = new google.maps.Circle({
+          map,
+          center: focusedDriver.point,
+          radius: 140,
+          fillColor: "#10B981",
+          fillOpacity: 0.15,
+          strokeColor: "#10B981",
+          strokeOpacity: 0.55,
+          strokeWeight: 2,
+        });
+      }
+    }
     routeRef.current?.setMap(null);
     if (route) {
       routeRef.current = new google.maps.Polyline({
@@ -525,7 +587,7 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
         icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1 }, offset: "0", repeat: "14px" }],
       });
     }
-  }, [markers, route]);
+  }, [markers, route, mapFocus]);
 
   return (
     <div className="absolute inset-0">

@@ -12,6 +12,15 @@ export const PALESTINE_CENTER = { lat: 31.9589, lng: 35.1886 };
 export const UNIVERSITY_LOCATION = { lat: 31.9589, lng: 35.1886 };
 export const UNIVERSITY_NAME = "جامعة بيرزيت";
 
+/** أماكن شائعة يمكن اختيارها بضغطة واحدة دون فتح البحث. */
+export const QUICK_LOCATIONS = [
+  { label: UNIVERSITY_NAME, point: UNIVERSITY_LOCATION },
+  { label: "رام الله", point: { lat: 31.9025, lng: 35.2045 } },
+  { label: "البيرة", point: { lat: 31.9167, lng: 35.2 } },
+  // إحداثيات رابط الخريطة الرئيسي الذي حدّده المستخدم.
+  { label: "الخريطة الرئيسية", point: { lat: 31.62112, lng: 35.0355456 } },
+] as const;
+
 export const WORLD_WIDTH = 1200;
 export const WORLD_HEIGHT = 900;
 

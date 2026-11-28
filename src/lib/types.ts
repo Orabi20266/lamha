@@ -22,6 +22,15 @@ export interface GeoPoint {
   lng: number;
 }
 
+export type MapFocusKind = "pickup" | "destination" | "driver";
+
+export interface MapFocus {
+  kind: MapFocusKind;
+  id?: string;
+  point: GeoPoint;
+  label: string;
+}
+
 export interface Student {
   id: string;
   name: string;

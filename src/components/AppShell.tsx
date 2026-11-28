@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CarFront,
@@ -39,10 +39,38 @@ function RolePanels({ role }: { role: Role }) {
 }
 
 export function AppShell() {
-  const { role, mode, mapExpanded, setMapExpanded, session, setSession } = useLamha();
+  const {
+    role,
+    mode,
+    mapExpanded,
+    setMapExpanded,
+    session,
+    setSession,
+    currentDriverId,
+    tickDemoLocations,
+    publishDriverLocation,
+  } = useLamha();
   const [sheetOpen, setSheetOpen] = useState(true);
   const touchStart = useRef<number | null>(null);
   const label = roleLabel(role);
+
+  // في الوضع التجريبي نُحرّك السائقين قليلاً ليعكسوا موقعاً مباشراً متغيراً.
+  useEffect(() => {
+    if (mode !== "demo") return;
+    const timer = window.setInterval(tickDemoLocations, 6000);
+    return () => window.clearInterval(timer);
+  }, [mode, tickDemoLocations]);
+
+  // حساب السائق في الوضع الفعلي يبثّ موقعه إلى Supabase، فيصل للطلاب عبر Realtime.
+  useEffect(() => {
+    if (role !== "driver" || mode !== "live" || !navigator.geolocation) return;
+    const watchId = navigator.geolocation.watchPosition(
+      ({ coords }) => publishDriverLocation(currentDriverId, { lat: coords.latitude, lng: coords.longitude }),
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [role, mode, currentDriverId, publishDriverLocation]);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-slate-50">

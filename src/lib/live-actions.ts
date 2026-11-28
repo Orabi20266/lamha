@@ -65,6 +65,18 @@ export async function liveInsertBooking(input: {
   return data.id as string;
 }
 
+/** يحدّث موقع السائق المباشر في Supabase ليصل إلى الطلاب عبر Realtime. */
+export async function liveUpdateDriverLocation(driverId: string, point: { lat: number; lng: number }) {
+  const supabase = getSupabase();
+  if (!supabase || !driverId) return;
+  await supabase.from("driver_locations").upsert({
+    driver_id: driverId,
+    location: wkt(point),
+    is_online: true,
+    updated_at: new Date().toISOString(),
+  });
+}
+
 export async function liveSetOnline(driverId: string, online: boolean) {
   const supabase = getSupabase();
   if (!supabase || !driverId) return;

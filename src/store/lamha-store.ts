@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { distanceMeters, fareFromMeters, UNIVERSITY_LOCATION } from "@/lib/geo";
+import { MAP_BOUNDS, distanceMeters, fareFromMeters, UNIVERSITY_LOCATION } from "@/lib/geo";
 import {
   liveAcceptBooking,
   liveCancelBooking,
@@ -14,6 +14,7 @@ import {
   liveSetOnline,
   liveSetSeats,
   liveUpdateApplication,
+  liveUpdateDriverLocation,
 } from "@/lib/live-actions";
 import {
   demoApplications,
@@ -31,6 +32,7 @@ import type {
   Driver,
   DriverApplication,
   GeoPoint,
+  MapFocus,
   Message,
   QuickConditionKey,
   Rating,
@@ -69,6 +71,7 @@ interface LamhaStore {
   activeConversationId: string | null;
   pickingTarget: "pickup" | "destination" | null;
   mapExpanded: boolean;
+  mapFocus: MapFocus | null;
 
   setMode: (mode: AppMode) => void;
   setRole: (role: Role) => void;
@@ -79,8 +82,15 @@ interface LamhaStore {
   setPickupLabel: (label: string) => void;
   setDestinationLabel: (label: string) => void;
   setPickingTarget: (target: "pickup" | "destination" | null) => void;
+  focusOnMap: (kind: "pickup" | "destination") => void;
+  focusDriverOnMap: (driverId: string) => void;
+  clearMapFocus: () => void;
   selectDriver: (driverId: string | null) => void;
   setMapExpanded: (expanded: boolean) => void;
+  setDriverLocation: (driverId: string, point: GeoPoint) => void;
+  publishDriverLocation: (driverId: string, point: GeoPoint) => void;
+  tickDemoLocations: () => void;
+
   setActorIds: (studentId?: string, driverId?: string) => void;
   setLiveData: (data: {
     drivers?: Driver[];
@@ -152,6 +162,7 @@ const initialState = {
   activeConversationId: null as string | null,
   pickingTarget: null as "pickup" | "destination" | null,
   mapExpanded: false,
+  mapFocus: null as MapFocus | null,
 };
 
 export const useLamha = create<LamhaStore>((set, get) => ({
@@ -164,6 +175,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       role: current.session?.role ?? role,
       mapExpanded: false,
       pickingTarget: null,
+      mapFocus: null,
     })),
   setSession: (session) =>
     set({
@@ -172,15 +184,90 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       adminUnlocked: false,
       mapExpanded: false,
       pickingTarget: null,
+      mapFocus: null,
     }),
   setAdminUnlocked: (adminUnlocked) => set({ adminUnlocked }),
-  setPickup: (point, label) =>
-    set({ pickup: point, pickupLabel: label ?? "الموقع المحدد على الخريطة", pickingTarget: null }),
-  setDestination: (point, label) =>
-    set({ destination: point, destinationLabel: label ?? "الوجهة المحددة على الخريطة", pickingTarget: null }),
+  setPickup: (point, label) => {
+    const finalLabel = label ?? "الموقع المحدد على الخريطة";
+    set({
+      pickup: point,
+      pickupLabel: finalLabel,
+      pickingTarget: null,
+      mapFocus: { kind: "pickup", point, label: finalLabel },
+    });
+  },
+  setDestination: (point, label) => {
+    const finalLabel = label ?? "الوجهة المحددة على الخريطة";
+    set({
+      destination: point,
+      destinationLabel: finalLabel,
+      pickingTarget: null,
+      mapFocus: { kind: "destination", point, label: finalLabel },
+    });
+  },
   setPickupLabel: (pickupLabel) => set({ pickupLabel }),
   setDestinationLabel: (destinationLabel) => set({ destinationLabel }),
   setPickingTarget: (target) => set({ pickingTarget: target }),
+  focusOnMap: (kind) =>
+    set((current) => {
+      const point = kind === "pickup" ? current.pickup : current.destination;
+      const label = kind === "pickup" ? current.pickupLabel : current.destinationLabel;
+      if (!point) return {};
+      return { mapFocus: { kind, point, label } };
+    }),
+  focusDriverOnMap: (driverId) => {
+    const driver = get().drivers.find((item) => item.id === driverId);
+    if (!driver) return;
+    set({
+      selectedDriverId: driverId,
+      mapFocus: {
+        kind: "driver",
+        id: driverId,
+        point: driver.location,
+        label: `${driver.name} · الموقع المباشر`,
+      },
+    });
+  },
+  clearMapFocus: () => set({ mapFocus: null }),
+  setDriverLocation: (driverId, point) =>
+    set((current) => {
+      const drivers = current.drivers.map((driver) =>
+        driver.id === driverId ? { ...driver, location: point } : driver,
+      );
+      const focused = current.mapFocus?.kind === "driver" && current.mapFocus.id === driverId;
+      return {
+        drivers,
+        mapFocus: focused && current.mapFocus ? { ...current.mapFocus, point } : current.mapFocus,
+      };
+    }),
+  publishDriverLocation: (driverId, point) => {
+    get().setDriverLocation(driverId, point);
+    if (get().mode === "live") void liveUpdateDriverLocation(driverId, point);
+  },
+  tickDemoLocations: () =>
+    set((current) => {
+      if (current.mode !== "demo") return {};
+      const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+      const drivers = current.drivers.map((driver) => {
+        if (!driver.isOnline || driver.status !== "approved") return driver;
+        return {
+          ...driver,
+          location: {
+            lat: clamp(driver.location.lat + (Math.random() - 0.5) * 0.00045, MAP_BOUNDS.minLat, MAP_BOUNDS.maxLat),
+            lng: clamp(driver.location.lng + (Math.random() - 0.5) * 0.00045, MAP_BOUNDS.minLng, MAP_BOUNDS.maxLng),
+          },
+        };
+      });
+      const focusedId = current.mapFocus?.kind === "driver" ? current.mapFocus.id : null;
+      const focusedDriver = focusedId ? drivers.find((driver) => driver.id === focusedId) : null;
+      return {
+        drivers,
+        mapFocus:
+          focusedDriver && current.mapFocus
+            ? { ...current.mapFocus, point: focusedDriver.location }
+            : current.mapFocus,
+      };
+    }),
   selectDriver: (driverId) => set({ selectedDriverId: driverId }),
   setMapExpanded: (mapExpanded) => set({ mapExpanded, pickingTarget: null }),
   setActorIds: (studentId, driverId) => {
