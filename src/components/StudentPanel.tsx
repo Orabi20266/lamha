@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   CarFront,
   Check,
+  ChevronDown,
   Clock3,
   Crosshair,
   ExternalLink,
@@ -470,8 +471,8 @@ function BookingModal({
   } = useLamha();
   const [conditions, setConditions] = useState<QuickConditionKey[]>([]);
   const [note, setNote] = useState("");
+  const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState("");
-  const [step, setStep] = useState<"details" | "review">("details");
   const tripDistance = pickup && destination ? distanceMeters(pickup, destination) : 0;
   const etaMinutes = Math.max(2, Math.round(tripDistance / 250));
 
@@ -482,6 +483,10 @@ function BookingModal({
   };
 
   const confirmBooking = () => {
+    if (!pickup || !destination) {
+      setError("حدّد موقع الانطلاق والوجهة قبل الحجز.");
+      return;
+    }
     const id = bookDriver(driver.id, conditions, note);
     if (!id) {
       setError("لم يتم تأكيد الحجز. تحقق من توفر المقاعد وتحديد المسار.");
@@ -493,179 +498,98 @@ function BookingModal({
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title={step === "details" ? "تفاصيل الرحلة مع السائق" : "مراجعة وتأكيد الحجز"}
-      wide
-    >
-      <div className="mb-5 flex items-center gap-2" aria-label="مراحل الحجز">
-        {(["تفاصيل الرحلة", "مراجعة وتأكيد"] as const).map((label, index) => {
-          const active = (step === "details" ? 0 : 1) === index;
-          const done = (step === "details" ? 0 : 1) > index;
-          return (
-            <div key={label} className="flex flex-1 items-center gap-2">
-              <span
-                className={cn(
-                  "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold",
-                  active || done ? "bg-navy-900 text-on-accent" : "bg-soft text-ink-muted",
-                )}
-              >
-                {done ? <Check size={14} /> : index + 1}
-              </span>
-              <span className={cn("caption-2 hidden sm:inline", active ? "font-semibold text-ink" : "text-ink-muted")}>
-                {label}
-              </span>
-              {index === 0 && <span className="h-0.5 flex-1 rounded-full bg-line" />}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-soft p-3">
+    <Modal open onClose={onClose} title="تفاصيل الرحلة والحجز" wide>
+      <div className="mb-4 flex items-center gap-3 rounded-xl bg-soft p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={driver.vehiclePhoto} alt="" className="h-16 w-20 rounded-xl object-cover" />
+        <img src={driver.vehiclePhoto} alt="" className="h-14 w-16 shrink-0 rounded-lg object-cover" />
         <div className="min-w-0 flex-1">
-          <p className="title-2 text-ink">{driver.name}</p>
-          <p className="caption-2 mt-0.5 text-ink-muted">{driver.vehicleModel} · {driver.plate}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <Stars value={driver.ratingAverage} count={driver.ratingCount} size={13} />
+          <p className="title-3 truncate text-ink">{driver.name}</p>
+          <p className="caption-2 mt-0.5 truncate text-ink-muted">{driver.vehicleModel} · {driver.plate}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Stars value={driver.ratingAverage} count={driver.ratingCount} size={12} />
             <button
               type="button"
               onClick={() => focusDriverOnMap(driver.id)}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
+              className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-medium text-emerald-800 shadow-card"
             >
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-600" />
               </span>
-              الموقع المباشر
-              <Crosshair size={12} />
+              الموقع المباشر <Crosshair size={12} />
             </button>
           </div>
         </div>
-        <Badge tone="success"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> متصل الآن</Badge>
+        <Badge tone="success">متصل الآن</Badge>
       </div>
 
-      {step === "details" ? (
-        <>
-          <div className="mb-5 grid gap-2 rounded-2xl border border-line p-3">
-            <p className="caption-2 flex items-center gap-2 text-ink-muted">
-              <Navigation size={15} className="text-sky-600" /> {pickupLabel}
-            </p>
-            <p className="caption-2 flex items-center gap-2 text-ink-muted">
-              <MapPin size={15} className="text-amber-600" /> {destinationLabel}
-            </p>
-            <div className="mt-1 flex flex-wrap gap-2 border-t border-line pt-2">
-              <Badge tone="info"><Route size={13} /> {formatDistance(tripDistance)}</Badge>
-              <Badge tone="success"><Wallet size={13} /> {formatFare(fareFromMeters(tripDistance))}</Badge>
-              <Badge tone="neutral"><Clock3 size={13} /> وصول خلال ≈ {etaMinutes} دقيقة</Badge>
-            </div>
-          </div>
+      <div className="mb-4 space-y-2 rounded-xl border border-line p-3">
+        <p className="caption-2 flex items-center gap-2 text-ink">
+          <Navigation size={15} className="shrink-0 text-sky-600" /> {pickupLabel}
+        </p>
+        <p className="caption-2 flex items-center gap-2 text-ink">
+          <MapPin size={15} className="shrink-0 text-amber-600" /> {destinationLabel}
+        </p>
+        <div className="flex flex-wrap gap-2 border-t border-line pt-2">
+          <Badge tone="info"><Route size={13} /> {formatDistance(tripDistance)}</Badge>
+          <Badge tone="success"><Wallet size={13} /> {formatFare(fareFromMeters(tripDistance))}</Badge>
+          <Badge tone="neutral"><Clock3 size={13} /> ≈ {etaMinutes} دقيقة</Badge>
+        </div>
+      </div>
 
-          <p className="caption-1 mb-3 text-ink">شروط الرحلة</p>
-          <div className="mb-5 grid grid-cols-2 gap-2">
-            {CONDITION_OPTIONS.map((option) => {
-              const active = conditions.includes(option.key);
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  onClick={() => toggleCondition(option.key)}
-                  aria-pressed={active}
-                  className={cn(
-                    "flex items-center justify-between rounded-xl border p-3 text-right text-sm transition-[border-color,background-color,transform] duration-300 ease-lamha active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500",
-                    active ? "border-navy-900 bg-navy-900 text-on-accent" : "border-line bg-white text-ink hover:border-line-input",
-                  )}
-                >
-                  <span>
-                    <span className="ml-1">{option.icon}</span> {option.label}
-                  </span>
-                  {active && <Check size={16} />}
-                </button>
-              );
-            })}
-          </div>
-
-          <Field label="شرط إضافي (اختياري)">
-            <TextArea
-              rows={3}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="اكتب أي تفصيل تريد إيصاله إلى السائق"
-            />
-          </Field>
-          {error && <p className="caption-2 mt-2 text-rose-700">{error}</p>}
-
-          <div className="mt-6 flex gap-2">
-            <Button
-              className="flex-1"
-              onClick={() => {
-                if (!pickup || !destination) {
-                  setError("حدّد موقع الانطلاق والوجهة قبل متابعة الحجز.");
-                  return;
-                }
-                setError("");
-                setStep("review");
-              }}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="caption-1 text-ink">شروط الرحلة (اختياري)</p>
+        <button
+          type="button"
+          onClick={() => setShowNote((current) => !current)}
+          className="caption-2 inline-flex items-center gap-1 text-ink-muted hover:text-ink"
+        >
+          {showNote ? "إخفاء الملاحظة" : "إضافة ملاحظة"}
+          <ChevronDown size={14} className={cn("transition-transform", showNote && "rotate-180")} />
+        </button>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {CONDITION_OPTIONS.map((option) => {
+          const active = conditions.includes(option.key);
+          return (
+            <button
+              key={option.key}
+              type="button"
+              onClick={() => toggleCondition(option.key)}
+              aria-pressed={active}
+              data-active={active}
+              className="chip"
             >
-              متابعة إلى المراجعة <Check size={16} />
-            </Button>
-            <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="mb-4 grid gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:grid-cols-2">
-            <div>
-              <p className="caption-2 text-ink-muted">من</p>
-              <p className="body-6 mt-1 font-medium text-ink">{pickupLabel}</p>
-            </div>
-            <div>
-              <p className="caption-2 text-ink-muted">إلى</p>
-              <p className="body-6 mt-1 font-medium text-ink">{destinationLabel}</p>
-            </div>
-            <div>
-              <p className="caption-2 text-ink-muted">المسافة والوقت</p>
-              <p className="body-6 mt-1 text-ink">{formatDistance(tripDistance)} · ≈ {etaMinutes} دقيقة</p>
-            </div>
-            <div>
-              <p className="caption-2 text-ink-muted">الأجرة المتوقعة</p>
-              <p className="heading-6 mt-1 text-emerald-800">{formatFare(fareFromMeters(tripDistance))}</p>
-            </div>
-          </div>
-
-          <div className="mb-4 rounded-2xl border border-line p-4">
-            <p className="caption-1 mb-2 text-ink">الشروط والملاحظة</p>
-            {conditions.length === 0 && !note ? (
-              <p className="caption-2 text-ink-muted">لا توجد شروط إضافية.</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {conditions.map((key) => (
-                  <Badge key={key} tone="neutral">{conditionIcon(key)} {conditionLabel(key)}</Badge>
-                ))}
-                {note && <Badge tone="neutral">{note}</Badge>}
-              </div>
-            )}
-          </div>
-
-          <div className="mb-4 flex items-start gap-2 rounded-xl bg-navy-900 p-3 text-slate-300">
-            <ShieldCheck size={17} className="mt-0.5 shrink-0 text-emerald-400" />
-            <p className="caption-2 leading-relaxed">
-              سيُرسل الطلب إلى السائق بانتظار موافقته. يمكنك متابعة الحالة ومراسلته من داخل المنصة فقط.
-            </p>
-          </div>
-          {error && <p className="caption-2 mb-2 text-rose-700">{error}</p>}
-
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button className="flex-1" onClick={confirmBooking}>
-              <Check size={16} /> تأكيد الحجز
-            </Button>
-            <Button variant="secondary" onClick={() => setStep("details")}>تعديل التفاصيل</Button>
-            <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-          </div>
-        </>
+              {option.icon} {option.label} {active && <Check size={13} />}
+            </button>
+          );
+        })}
+      </div>
+      {showNote && (
+        <Field label="شرط إضافي (اختياري)">
+          <TextArea
+            rows={2}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="اكتب أي تفصيل تريد إيصاله إلى السائق"
+          />
+        </Field>
       )}
+
+      <div className="mb-3 flex items-start gap-2 rounded-xl bg-navy-900 p-3 text-slate-300">
+        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+        <p className="caption-2 leading-relaxed">
+          سيُرسل الطلب إلى السائق بانتظار موافقته. يمكنك متابعة الحالة ومراسلته من داخل المنصة فقط.
+        </p>
+      </div>
+      {error && <p className="caption-2 mb-2 text-rose-700">{error}</p>}
+
+      <div className="sticky -bottom-5 -mx-5 mt-5 flex gap-2 border-t border-line bg-white px-5 pb-1 pt-3 md:-bottom-6 md:-mx-6 md:px-6">
+        <Button className="flex-1" onClick={confirmBooking}>
+          <Check size={16} /> احجز الآن
+        </Button>
+        <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+      </div>
     </Modal>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { Crosshair, ExternalLink } from "lucide-react";
+import { Crosshair, ExternalLink, MapPin } from "lucide-react";
 import { reversePlace } from "@/lib/free-geocode";
 import {
   googleDirectionsUrl,
@@ -11,7 +11,7 @@ import {
   MAIN_MAP_ZOOM,
 } from "@/lib/google-maps";
 import { UNIVERSITY_LOCATION, UNIVERSITY_NAME, getCurrentPosition } from "@/lib/geo";
-import type { GeoPoint, MapFocus } from "@/lib/types";
+import type { GeoPoint } from "@/lib/types";
 import { wazeDirectionsUrl, wazeMapUrl } from "@/lib/waze";
 import { useLamha } from "@/store/lamha-store";
 import { MapControls } from "./MapControls";
@@ -43,7 +43,9 @@ export function OsmMap({
   route: [GeoPoint, GeoPoint] | null;
 }) {
   const {
+    role,
     pickingTarget,
+    setPickingTarget,
     setPickup,
     setDestination,
     setMapExpanded,
@@ -53,6 +55,8 @@ export function OsmMap({
     pushToast,
     mapFocus,
     clearMapFocus,
+    myLocation,
+    myLocationAccurate,
   } = useLamha();
   const containerRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
@@ -61,6 +65,7 @@ export function OsmMap({
   const routeRef = useRef<Leaflet.Polyline | null>(null);
   const focusRef = useRef<Leaflet.Circle | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
+  const centeredOnMeRef = useRef(false);
   const pickingRef = useRef(pickingTarget);
   const setPickupRef = useRef(setPickup);
   const setDestinationRef = useRef(setDestination);
@@ -131,6 +136,14 @@ export function OsmMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // أول وصول للموقع الحقيقي: نُوسّط الخريطة عليه مرة واحدة فقط، ثم نترك تحكّم المستخدم.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !myLocation || !myLocationAccurate || centeredOnMeRef.current) return;
+    centeredOnMeRef.current = true;
+    map.setView([myLocation.lat, myLocation.lng], 15, { animate: true });
+  }, [ready, myLocation, myLocationAccurate]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map || !mapFocus) return;
@@ -170,7 +183,28 @@ export function OsmMap({
         .addTo(layer);
       if (marker.onClick) circle.on("click", marker.onClick);
     });
-  }, [markers, mapFocus, ready]);
+    if (myLocation) {
+      L.circle([myLocation.lat, myLocation.lng], {
+        radius: 70,
+        color: "#2563EB",
+        weight: 1,
+        fillColor: "#2563EB",
+        fillOpacity: 0.12,
+      }).addTo(layer);
+      L.circleMarker([myLocation.lat, myLocation.lng], {
+        radius: 8,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#2563EB",
+        fillOpacity: 1,
+      })
+        .bindTooltip(myLocationAccurate ? "موقعك الحالي" : "الموقع الافتراضي", {
+          direction: "top",
+          offset: [0, -8],
+        })
+        .addTo(layer);
+    }
+  }, [markers, mapFocus, ready, myLocation, myLocationAccurate]);
 
   useEffect(() => {
     const L = leafletRef.current;
@@ -275,6 +309,28 @@ export function OsmMap({
           </button>
         )}
       </div>
+      {role === "student" && !error && (
+        <div className="absolute bottom-10 right-4 z-30 flex gap-2" aria-label="تحديد نقاط الرحلة على الخريطة">
+          <button
+            type="button"
+            data-active={pickingTarget === "pickup"}
+            aria-pressed={pickingTarget === "pickup"}
+            onClick={() => setPickingTarget(pickingTarget === "pickup" ? null : "pickup")}
+            className="chip shadow-card"
+          >
+            <MapPin size={14} /> تحديد الانطلاق
+          </button>
+          <button
+            type="button"
+            data-active={pickingTarget === "destination"}
+            aria-pressed={pickingTarget === "destination"}
+            onClick={() => setPickingTarget(pickingTarget === "destination" ? null : "destination")}
+            className="chip shadow-card"
+          >
+            <MapPin size={14} /> تحديد الوجهة
+          </button>
+        </div>
+      )}
       {pickingTarget && !error && (
         <div className="absolute right-4 top-16 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
           انقر على الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}

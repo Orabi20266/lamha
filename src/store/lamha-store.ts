@@ -63,6 +63,8 @@ interface LamhaStore {
   toasts: Toast[];
   currentStudentId: string;
   currentDriverId: string;
+  myLocation: GeoPoint | null;
+  myLocationAccurate: boolean;
   pickup: GeoPoint | null;
   pickupLabel: string;
   destination: GeoPoint | null;
@@ -77,6 +79,7 @@ interface LamhaStore {
   setRole: (role: Role) => void;
   setSession: (session: AuthSession | null) => void;
   setAdminUnlocked: (unlocked: boolean) => void;
+  setMyLocation: (point: GeoPoint, accurate: boolean) => void;
   setPickup: (point: GeoPoint, label?: string) => void;
   setDestination: (point: GeoPoint, label?: string) => void;
   setPickupLabel: (label: string) => void;
@@ -154,6 +157,8 @@ const initialState = {
   toasts: [] as Toast[],
   currentStudentId: CURRENT_STUDENT_ID,
   currentDriverId: CURRENT_DRIVER_ID,
+  myLocation: null as GeoPoint | null,
+  myLocationAccurate: false,
   pickup: demoStudents[0].location,
   pickupLabel: "موقعي الحالي، سكن الطلبة",
   destination: UNIVERSITY_LOCATION as GeoPoint | null,
@@ -187,6 +192,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       mapFocus: null,
     }),
   setAdminUnlocked: (adminUnlocked) => set({ adminUnlocked }),
+  setMyLocation: (myLocation, myLocationAccurate) => set({ myLocation, myLocationAccurate }),
   setPickup: (point, label) => {
     const finalLabel = label ?? "الموقع المحدد على الخريطة";
     set({

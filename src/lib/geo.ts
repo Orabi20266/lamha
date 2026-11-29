@@ -1,10 +1,10 @@
 import type { GeoPoint } from "./types";
 
-// حدود الخريطة حول فلسطين (رام الله / بيرزيت / البيرة).
+// حدود الخريطة تغطي رام الله / بيرزيت / البيرة والخليل / بوليتكنك فلسطين.
 export const MAP_BOUNDS = {
-  minLat: 31.83,
+  minLat: 31.45,
   maxLat: 32.06,
-  minLng: 35.08,
+  minLng: 35.02,
   maxLng: 35.32,
 };
 
@@ -15,6 +15,8 @@ export const UNIVERSITY_NAME = "جامعة بيرزيت";
 /** أماكن شائعة يمكن اختيارها بضغطة واحدة دون فتح البحث. */
 export const QUICK_LOCATIONS = [
   { label: UNIVERSITY_NAME, point: UNIVERSITY_LOCATION },
+  { label: "جامعة بوليتكنك فلسطين", point: { lat: 31.5336282, lng: 35.0979762 } },
+  { label: "الخليل", point: { lat: 31.528902, lng: 35.0944873 } },
   { label: "رام الله", point: { lat: 31.9025, lng: 35.2045 } },
   { label: "البيرة", point: { lat: 31.9167, lng: 35.2 } },
   // إحداثيات رابط الخريطة الرئيسي الذي حدّده المستخدم.
@@ -68,13 +70,25 @@ export function formatFare(amount: number) {
 
 /** يقرأ موقع المتصفح، ويعود إلى مركز فلسطين إذا رفض المستخدم أو تعذّر تحديد الموقع. */
 export function getCurrentPosition(): Promise<GeoPoint> {
+  return requestCurrentLocation().then((result) => result.point);
+}
+
+/**
+ * نسخة تُخبرنا فيها بما إذا كان الموقع حقيقياً من الجهاز أم أننا استخدمنا الموقع الافتراضي،
+ * حتى لا نُظهر مؤشر «موقعك الحالي» أو نغيّر نقطة الانطلاق عند رفض إذن الموقع.
+ */
+export function requestCurrentLocation(): Promise<{ point: GeoPoint; accurate: boolean }> {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
-    return Promise.resolve(UNIVERSITY_LOCATION);
+    return Promise.resolve({ point: UNIVERSITY_LOCATION, accurate: false });
   }
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
-      () => resolve(UNIVERSITY_LOCATION),
+      (position) =>
+        resolve({
+          point: { lat: position.coords.latitude, lng: position.coords.longitude },
+          accurate: true,
+        }),
+      () => resolve({ point: UNIVERSITY_LOCATION, accurate: false }),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 },
     );
   });

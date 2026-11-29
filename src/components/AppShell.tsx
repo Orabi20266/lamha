@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { requestCurrentLocation } from "@/lib/geo";
 import type { Role } from "@/lib/types";
 import { useLamha } from "@/store/lamha-store";
 import { DriverPanel } from "./DriverPanel";
@@ -51,6 +52,27 @@ export function AppShell() {
   const [sheetOpen, setSheetOpen] = useState(true);
   const touchStart = useRef<number | null>(null);
   const label = roleLabel(role);
+
+  // عند فتح التطبيق نضع موقع الجهاز على الخريطة، ونجعله نقطة الانطلاق الافتراضية للطالب.
+  // إذا رفض المستخدم الإذن نبقي الموقع الافتراضي ولا نضع مؤشر «موقعك الحالي».
+  useEffect(() => {
+    let cancelled = false;
+    void requestCurrentLocation().then(({ point, accurate }) => {
+      if (cancelled) return;
+      const state = useLamha.getState();
+      state.setMyLocation(point, accurate);
+      if (
+        accurate &&
+        state.role === "student" &&
+        state.pickupLabel === "موقعي الحالي، سكن الطلبة"
+      ) {
+        state.setPickup(point, "موقعي الحالي عبر GPS");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // في الوضع التجريبي نُحرّك السائقين قليلاً ليعكسوا موقعاً مباشراً متغيراً.
   useEffect(() => {
