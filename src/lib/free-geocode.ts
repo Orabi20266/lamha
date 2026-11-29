@@ -30,6 +30,12 @@ function labelFrom(feature: PhotonFeature) {
   return parts.join("، ") || "المكان المختار";
 }
 
+/** الاسم الأقصر والأكثر تحديداً، ويُستخدم في حقول الانطلاق والوجهة. */
+export function shortLabelFrom(feature: PhotonFeature) {
+  const p = feature.properties;
+  return p.name || (p.street ? `${p.street}${p.housenumber ? ` ${p.housenumber}` : ""}` : "") || p.city || "المكان المختار";
+}
+
 async function request(url: string, signal?: AbortSignal): Promise<PhotonFeature[]> {
   const response = await fetch(url, { signal, headers: { Accept: "application/json" } });
   if (!response.ok) return [];
@@ -37,14 +43,19 @@ async function request(url: string, signal?: AbortSignal): Promise<PhotonFeature
   return data.features ?? [];
 }
 
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<PlaceResult[]> {
+export async function searchPlaces(
+  query: string,
+  signal?: AbortSignal,
+  near?: GeoPoint,
+): Promise<PlaceResult[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=5`;
+  const bias = near ? `&lat=${near.lat.toFixed(6)}&lon=${near.lng.toFixed(6)}` : "";
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=8${bias}`;
   const features = await request(url, signal);
   return features
     .map((feature) => ({
-      label: labelFrom(feature),
+      label: shortLabelFrom(feature),
       point: { lng: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] },
     }))
     .filter((item, index, all) => all.findIndex((other) => other.label === item.label) === index);
@@ -54,7 +65,7 @@ export async function reversePlace(point: GeoPoint, signal?: AbortSignal): Promi
   try {
     const url = `https://photon.komoot.io/reverse?lon=${point.lng}&lat=${point.lat}&limit=1`;
     const features = await request(url, signal);
-    return features[0] ? labelFrom(features[0]) : null;
+    return features[0] ? shortLabelFrom(features[0]) : null;
   } catch {
     return null;
   }

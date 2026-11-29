@@ -109,12 +109,14 @@ export function Modal({
   onClose,
   title,
   children,
+  footer,
   wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  footer?: ReactNode;
   wide?: boolean;
 }) {
   useEffect(() => {
@@ -144,11 +146,11 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "max-h-[92vh] w-full overflow-y-auto rounded-3xl bg-white p-5 shadow-pop md:p-6",
+          "flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-pop md:p-6",
           wide ? "max-w-3xl" : "max-w-lg",
         )}
       >
-        <header className="mb-6 flex items-start justify-between gap-4">
+        <header className="mb-4 flex shrink-0 items-start justify-between gap-4">
           <h2 className="heading-6 text-ink">{title}</h2>
           <button
             onClick={onClose}
@@ -158,7 +160,8 @@ export function Modal({
             <X size={20} />
           </button>
         </header>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-3">{children}</div>
+        {footer && <div className="shrink-0 border-t border-line pt-3">{footer}</div>}
       </section>
     </div>
   );

@@ -43,6 +43,7 @@ export function AppShell() {
     mode,
     mapExpanded,
     setMapExpanded,
+    pickingTarget,
     session,
     setSession,
     currentDriverId,
@@ -73,6 +74,13 @@ export function AppShell() {
       cancelled = true;
     };
   }, []);
+
+  // عند بدء التحديد من الخريطة نُخفي اللوحة السفلية على الجوال حتى تصبح الخريطة ظاهرة،
+  // ثم نُعيد فتحها تلقائياً بعد أن يضغط الطالب على النقطة المطلوبة.
+  useEffect(() => {
+    if (pickingTarget) setSheetOpen(false);
+    else setSheetOpen(true);
+  }, [pickingTarget]);
 
   // في الوضع التجريبي نُحرّك السائقين قليلاً ليعكسوا موقعاً مباشراً متغيراً.
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { Crosshair, ExternalLink, MapPin } from "lucide-react";
 import { reversePlace } from "@/lib/free-geocode";
+import { nearestLandmark } from "@/lib/landmarks";
 import {
   googleDirectionsUrl,
   googleMapLink,
@@ -105,11 +106,16 @@ export function OsmMap({
           const point = { lat: event.latlng.lat, lng: event.latlng.lng };
           const fallback =
             target === "pickup" ? "الموقع المحدد على الخريطة" : "الوجهة المحددة على الخريطة";
-          const label = (await reversePlace(point)) ?? fallback;
+          const landmark = nearestLandmark(point);
+          const label = landmark?.label ?? (await reversePlace(point)) ?? fallback;
           if (pickingRef.current !== target) return;
           if (target === "pickup") setPickupRef.current(point, label);
           else setDestinationRef.current(point, label);
-          toastRef.current("تم تحديد الموقع", label, "success");
+          toastRef.current(
+            target === "pickup" ? "تم تحديد الانطلاق" : "تم تحديد الوجهة",
+            `${label} · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
+            "success",
+          );
         });
 
         leafletRef.current = L;
@@ -310,7 +316,7 @@ export function OsmMap({
         )}
       </div>
       {role === "student" && !error && (
-        <div className="absolute bottom-10 right-4 z-30 flex gap-2" aria-label="تحديد نقاط الرحلة على الخريطة">
+        <div className="absolute right-4 top-16 z-30 flex gap-2" aria-label="تحديد نقاط الرحلة على الخريطة">
           <button
             type="button"
             data-active={pickingTarget === "pickup"}
@@ -332,9 +338,9 @@ export function OsmMap({
         </div>
       )}
       {pickingTarget && !error && (
-        <div className="absolute right-4 top-16 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
-          انقر على الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}
-          <span className="caption-5 mt-1 block text-slate-300">خريطة OpenStreetMap · بحث Photon · مجاني بلا مفتاح</span>
+        <div className="absolute right-4 top-28 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
+          انقر على أي نقطة في الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}
+          <span className="caption-5 mt-1 block text-slate-300">خريطة OpenStreetMap · معالم قريبة · مجاني بلا مفتاح</span>
         </div>
       )}
       <MapControls

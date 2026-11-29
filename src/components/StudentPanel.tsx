@@ -25,9 +25,11 @@ import {
 } from "lucide-react";
 import { CONDITION_OPTIONS, conditionIcon, conditionLabel } from "@/lib/conditions";
 import { searchPlaces, type PlaceResult } from "@/lib/free-geocode";
+import { nearbyLandmarks } from "@/lib/landmarks";
 import {
   MAP_BOUNDS,
   QUICK_LOCATIONS,
+  UNIVERSITY_LOCATION,
   distanceMeters,
   fareFromMeters,
   formatDistance,
@@ -71,14 +73,17 @@ function RoutePicker() {
     setDestinationLabel,
     focusOnMap,
     pushToast,
+    myLocation,
+    myLocationAccurate,
   } = useLamha();
   const pickupRef = useRef<HTMLInputElement>(null);
   const destinationRef = useRef<HTMLInputElement>(null);
   const googleEnabled = isGoogleMapsConfigured();
-  const [quickTarget, setQuickTarget] = useState<"pickup" | "destination">("pickup");
+  const [quickTarget, setQuickTarget] = useState<"pickup" | "destination">("destination");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     if (!googleEnabled || !pickupRef.current || !destinationRef.current) return;
@@ -130,7 +135,8 @@ function RoutePicker() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSearching(true);
-      void searchPlaces(query, controller.signal)
+      const near = quickTarget === "destination" ? pickup : (myLocation ?? pickup);
+      void searchPlaces(query, controller.signal, near ?? undefined)
         .then((results) => {
           if (!controller.signal.aborted) setSearchResults(results);
         })
@@ -145,7 +151,40 @@ function RoutePicker() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery]);
+  }, [searchQuery, quickTarget, pickup, myLocation]);
+
+  // المعالم القريبة هي الخيار الأول دائماً؛ البحث النصي يضيف نتائج Photon القريبة من نقطة البداية.
+  const searchOrigin = quickTarget === "destination" ? (pickup ?? myLocation) : (myLocation ?? pickup);
+  const suggestions = useMemo<Array<PlaceResult & { distance?: number }>>(() => {
+    if (!searchOpen) return [];
+    const query = searchQuery.trim().toLowerCase();
+    const anchor = searchOrigin ?? UNIVERSITY_LOCATION;
+    const local: Array<PlaceResult & { distance?: number }> = nearbyLandmarks(anchor, 12)
+      .filter((item) => !query || item.label.toLowerCase().includes(query))
+      .map((item) => ({
+        label: item.label,
+        point: item.point,
+        distance: distanceMeters(anchor, item.point),
+      }));
+    if (query.length < 2) return local.slice(0, 8);
+    const seen = new Set(local.map((item) => item.label));
+    const remote = searchResults
+      .filter((item) => !seen.has(item.label))
+      .map((item) => ({ ...item, distance: distanceMeters(anchor, item.point) }))
+      .filter((item) => item.distance <= 150_000);
+    return [...local, ...remote]
+      .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
+      .slice(0, 10);
+  }, [searchOpen, searchQuery, searchResults, searchOrigin]);
+
+  const applySuggestion = (item: PlaceResult) => {
+    if (quickTarget === "pickup") setPickup(item.point, item.label);
+    else setDestination(item.point, item.label);
+    setSearchQuery("");
+    setSearchResults([]);
+    setSearchOpen(false);
+    pushToast("تم تحديد الموقع", `${item.label} · ${item.point.lat.toFixed(5)}, ${item.point.lng.toFixed(5)}`, "success");
+  };
 
   const useMyLocation = () => {
     void getCurrentPosition().then((point) => {
@@ -157,15 +196,7 @@ function RoutePicker() {
   const applyQuick = (item: (typeof QUICK_LOCATIONS)[number]) => {
     if (quickTarget === "pickup") setPickup(item.point, item.label);
     else setDestination(item.point, item.label);
-    pushToast("تم تحديد الموقع", `${item.label} · ظهر الآن على خريطة Google.`, "success");
-  };
-
-  const applySearchResult = (item: PlaceResult) => {
-    if (quickTarget === "pickup") setPickup(item.point, item.label);
-    else setDestination(item.point, item.label);
-    setSearchQuery("");
-    setSearchResults([]);
-    pushToast("تم تحديد الموقع", `${item.label} · ${item.point.lat.toFixed(5)}, ${item.point.lng.toFixed(5)}`, "success");
+    pushToast("تم تحديد الموقع", `${item.label} · ظهر الآن على الخريطة.`, "success");
   };
 
   const tripDistance = pickup && destination ? distanceMeters(pickup, destination) : 0;
@@ -271,6 +302,42 @@ function RoutePicker() {
         <span className="chip">جامعة بيرزيت · فلسطين</span>
       </div>
 
+      {!myLocationAccurate && (
+        <button
+          type="button"
+          onClick={() => setPickingTarget("pickup")}
+          className="mt-3 flex w-full items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-right text-xs text-amber-900"
+        >
+          <LocateIcon />
+          <span className="flex-1">لم نتمكّن من قراءة موقعك بدقة — اضغط هنا ثم حدّد موقعك على الخريطة.</span>
+        </button>
+      )}
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          data-active={pickingTarget === "pickup"}
+          onClick={() => setPickingTarget(pickingTarget === "pickup" ? null : "pickup")}
+          className={cn(
+            "btn-pill h-10 justify-center gap-1.5 text-xs",
+            pickingTarget === "pickup" && "bg-emerald-700 text-white",
+          )}
+        >
+          <MapPin size={14} /> {pickingTarget === "pickup" ? "انقر على الخريطة…" : "تحديد الانطلاق بالخريطة"}
+        </button>
+        <button
+          type="button"
+          data-active={pickingTarget === "destination"}
+          onClick={() => setPickingTarget(pickingTarget === "destination" ? null : "destination")}
+          className={cn(
+            "btn-pill h-10 justify-center gap-1.5 text-xs",
+            pickingTarget === "destination" && "bg-amber-600 text-white",
+          )}
+        >
+          <MapPin size={14} /> {pickingTarget === "destination" ? "انقر على الخريطة…" : "تحديد الوجهة بالخريطة"}
+        </button>
+      </div>
+
       <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
         <div className="flex shrink-0 rounded-full bg-soft p-0.5" role="group" aria-label="تطبيق الاختيار السريع على">
           {(["pickup", "destination"] as const).map((target) => (
@@ -307,33 +374,37 @@ function RoutePicker() {
         <input
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          aria-label="بحث عن مكان أو عنوان"
-          placeholder={`ابحث عن ${quickTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"} بالاسم (بدون مفتاح)`}
+          onFocus={() => setSearchOpen(true)}
+          aria-label="بحث عن مكان أو معلم مشهور"
+          placeholder={`ابحث عن ${quickTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"} أو اختر معلماً قريباً`}
           className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
         />
         {searching && <LoaderCircle size={16} className="animate-spin text-emerald-700" />}
       </div>
-      {searchResults.length > 0 && (
-        <div className="surface-card mt-1 max-h-40 overflow-y-auto p-1 shadow-pop" role="listbox" aria-label="نتائج البحث عن المواقع">
-          {searchResults.map((item, index) => (
+      {suggestions.length > 0 && (
+        <div className="surface-card mt-1 max-h-56 overflow-y-auto p-1 shadow-pop" role="listbox" aria-label="المعالم القريبة ونتائج البحث">
+          <p className="caption-5 px-2 py-1.5 text-ink-muted">
+            {searchQuery.trim().length >= 2 ? "نتائج البحث والمعالم القريبة" : "معالم مشهورة قريبة"}
+          </p>
+          {suggestions.map((item, index) => (
             <button
               key={`${item.label}-${index}`}
               type="button"
               role="option"
               aria-selected={false}
-              onClick={() => applySearchResult(item)}
-              className="flex w-full items-start gap-2 rounded-lg border-b border-line px-3 py-2 text-right text-sm text-ink last:border-0 hover:bg-soft"
+              onClick={() => applySuggestion(item)}
+              className="flex w-full items-center gap-2 rounded-lg border-b border-line px-3 py-2 text-right text-sm text-ink last:border-0 hover:bg-soft"
             >
-              <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-700" />
+              <MapPin size={15} className="shrink-0 text-emerald-700" />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               <span dir="ltr" className="caption-5 shrink-0 text-ink-muted">
-                {item.point.lat.toFixed(4)}, {item.point.lng.toFixed(4)}
+                {item.distance !== undefined ? formatDistance(item.distance) : `${item.point.lat.toFixed(4)}, ${item.point.lng.toFixed(4)}`}
               </span>
             </button>
           ))}
         </div>
       )}
-      {searchQuery.trim().length >= 2 && !searching && searchResults.length === 0 && (
+      {searchQuery.trim().length >= 2 && !searching && suggestions.length === 0 && (
         <p className="caption-2 mt-1 text-ink-muted">لا توجد نتائج مطابقة. جرّب اسماً أقصر أو استخدم الخريطة.</p>
       )}
       {!pickup || !destination ? (
@@ -498,7 +569,20 @@ function BookingModal({
   };
 
   return (
-    <Modal open onClose={onClose} title="تفاصيل الرحلة والحجز" wide>
+    <Modal
+      open
+      onClose={onClose}
+      title="تفاصيل الرحلة والحجز"
+      wide
+      footer={
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={confirmBooking}>
+            <Check size={16} /> تأكيد الحجز
+          </Button>
+          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+        </div>
+      }
+    >
       <div className="mb-4 flex items-center gap-3 rounded-xl bg-soft p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={driver.vehiclePhoto} alt="" className="h-14 w-16 shrink-0 rounded-lg object-cover" />
@@ -583,13 +667,6 @@ function BookingModal({
         </p>
       </div>
       {error && <p className="caption-2 mb-2 text-rose-700">{error}</p>}
-
-      <div className="sticky -bottom-5 -mx-5 mt-5 flex gap-2 border-t border-line bg-white px-5 pb-1 pt-3 md:-bottom-6 md:-mx-6 md:px-6">
-        <Button className="flex-1" onClick={confirmBooking}>
-          <Check size={16} /> احجز الآن
-        </Button>
-        <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-      </div>
     </Modal>
   );
 }
@@ -606,7 +683,25 @@ function BookingDetailsModal({ booking, onClose }: { booking: Booking; onClose: 
   };
 
   return (
-    <Modal open onClose={onClose} title="تفاصيل الرحلة كاملة" wide>
+    <Modal
+      open
+      onClose={onClose}
+      title="تفاصيل الرحلة كاملة"
+      wide
+      footer={
+        <div className="flex flex-wrap gap-2">
+          <a href={wazeDirectionsUrl(booking.pickup, booking.destination)} target="_blank" rel="noreferrer" className="btn-primary">
+            <ExternalLink size={16} /> فتح المسار في Waze
+          </a>
+          <a href={googleDirectionsUrl(booking.pickup, booking.destination)} target="_blank" rel="noreferrer" className="btn-pill h-11">
+            <ExternalLink size={16} /> Google Maps
+          </a>
+          <Link href="/messages" onClick={() => openConversation(booking.id)} className="btn-pill h-11">
+            <MessageCircle size={16} /> مراسلة السائق
+          </Link>
+        </div>
+      }
+    >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-soft p-4">
           <div>
@@ -656,32 +751,6 @@ function BookingDetailsModal({ booking, onClose }: { booking: Booking; onClose: 
         )}
 
         <p className="caption-2 text-ink-muted">وقت إنشاء الطلب: {new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(booking.createdAt)}</p>
-
-        <div className="flex flex-wrap gap-2 pt-2">
-          <a
-            href={wazeDirectionsUrl(booking.pickup, booking.destination)}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-primary"
-          >
-            <ExternalLink size={16} /> فتح المسار في Waze
-          </a>
-          <a
-            href={googleDirectionsUrl(booking.pickup, booking.destination)}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-pill h-11"
-          >
-            <ExternalLink size={16} /> Google Maps
-          </a>
-          <Link
-            href="/messages"
-            onClick={() => openConversation(booking.id)}
-            className="btn-pill h-11"
-          >
-            <MessageCircle size={16} /> مراسلة السائق
-          </Link>
-        </div>
       </div>
     </Modal>
   );
