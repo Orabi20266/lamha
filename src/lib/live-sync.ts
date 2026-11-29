@@ -7,12 +7,16 @@ import type {
   Booking,
   Driver,
   DriverApplication,
+  DriverSubscription,
+  DriverVerification,
   GeoPoint,
   Message,
   QuickConditionKey,
   Rating,
   Role,
   Student,
+  SubscriptionPlan,
+  SubscriptionStatus,
   Trip,
 } from "./types";
 
@@ -95,6 +99,44 @@ function mapDriver(
       lat: Number(row.location_lat ?? PALESTINE_CENTER.lat),
       lng: Number(row.location_lng ?? PALESTINE_CENTER.lng),
     },
+    completedTrips: 0,
+    about: "",
+  };
+}
+
+/** لوحة الإشراف ترى كل السائقين واشتراكاتهم، لا فقط المتاحين من nearby_drivers. */
+function mapAdminDriver(row: Record<string, unknown>): Driver {
+  const plan = String(row.subscription_plan ?? "free") as SubscriptionPlan;
+  const subscription: DriverSubscription | undefined = row.subscription_start
+    ? {
+        plan,
+        status: String(row.subscription_status ?? "trial") as SubscriptionStatus,
+        startDate: toMillis(row.subscription_start),
+        endDate: toMillis(row.subscription_end),
+        amount: Number(row.subscription_amount ?? 0),
+        autoRenew: row.subscription_auto_renew === true,
+        note: row.subscription_note ? String(row.subscription_note) : undefined,
+        updatedAt: Date.now(),
+      }
+    : undefined;
+  return {
+    id: String(row.driver_id),
+    name: String(row.full_name ?? "سائق"),
+    email: String(row.email ?? ""),
+    phone: String(row.phone ?? ""),
+    vehicleType: "سيارة",
+    vehicleModel: String(row.vehicle_model ?? ""),
+    plate: String(row.plate_number ?? ""),
+    vehicleColor: "#0F766E",
+    vehiclePhoto: "",
+    totalSeats: Number(row.total_seats ?? 4),
+    availableSeats: Number(row.available_seats ?? 0),
+    ratingAverage: Number(row.rating_average ?? 0),
+    ratingCount: Number(row.rating_count ?? 0),
+    status: String(row.status ?? "pending") as DriverVerification,
+    subscription,
+    isOnline: row.is_online === true,
+    location: PALESTINE_CENTER,
     completedTrips: 0,
     about: "",
   };
@@ -261,6 +303,10 @@ export async function fetchLiveSnapshot(
   }
 
   if (role === "admin") {
+    const { data: accountRows } = await supabase.rpc("admin_driver_accounts");
+    if (Array.isArray(accountRows)) {
+      snapshot.drivers = (accountRows as Record<string, unknown>[]).map(mapAdminDriver);
+    }
     const { data: profileRows } = await supabase
       .from("driver_profiles")
       .select("*")

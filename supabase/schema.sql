@@ -103,6 +103,34 @@ create table if not exists public.driver_profiles (
   constraint driver_available_seats_check check (available_seats >= 0 and available_seats <= total_seats)
 );
 
+-- اشتراك السائق: يديره المشرف في لوحة الإشراف فقط (الخطة والمدة والحالة والمبلغ).
+alter table public.driver_profiles add column if not exists subscription_plan text not null default 'free';
+alter table public.driver_profiles add column if not exists subscription_status text not null default 'trial';
+alter table public.driver_profiles add column if not exists subscription_start timestamptz;
+alter table public.driver_profiles add column if not exists subscription_end timestamptz;
+alter table public.driver_profiles add column if not exists subscription_amount numeric(10, 2) not null default 0;
+alter table public.driver_profiles add column if not exists subscription_auto_renew boolean not null default false;
+alter table public.driver_profiles add column if not exists subscription_note text;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.driver_profiles'::regclass and conname = 'driver_subscription_plan_check'
+  ) then
+    alter table public.driver_profiles
+      add constraint driver_subscription_plan_check
+      check (subscription_plan in ('free', 'weekly', 'monthly', 'quarterly', 'yearly'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.driver_profiles'::regclass and conname = 'driver_subscription_status_check'
+  ) then
+    alter table public.driver_profiles
+      add constraint driver_subscription_status_check
+      check (subscription_status in ('trial', 'active', 'expired', 'suspended'));
+  end if;
+end $$;
+
 create table if not exists public.driver_locations (
   driver_id   uuid primary key references public.driver_profiles(user_id) on delete cascade,
   location    geography(Point, 4326) not null,
@@ -753,6 +781,135 @@ begin
      order by u.id, b.created_at desc;
 end $$;
 
+-- إدارة حسابات السائقين والاشتراكات: المشرف فقط (public.is_admin()).
+create or replace function public.admin_set_driver_status(
+  p_driver_id uuid,
+  p_status text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  if p_status not in ('pending', 'approved', 'rejected', 'suspended') then
+    raise exception 'Invalid driver status' using errcode = '23514';
+  end if;
+  update public.driver_profiles dp
+     set status = p_status::public.driver_status,
+         reviewed_at = now(),
+         reviewed_by = auth.uid(),
+         updated_at = now()
+   where dp.user_id = p_driver_id;
+  if not found then
+    raise exception 'Driver not found' using errcode = 'P0002';
+  end if;
+  if p_status = 'suspended' then
+    update public.driver_locations dl set is_online = false where dl.driver_id = p_driver_id;
+  end if;
+  return true;
+end $$;
+
+create or replace function public.admin_set_driver_subscription(
+  p_driver_id uuid,
+  p_plan text,
+  p_status text,
+  p_start_date timestamptz,
+  p_end_date timestamptz,
+  p_amount numeric,
+  p_auto_renew boolean,
+  p_note text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  if p_plan not in ('free', 'weekly', 'monthly', 'quarterly', 'yearly')
+     or p_status not in ('trial', 'active', 'expired', 'suspended') then
+    raise exception 'Invalid subscription values' using errcode = '23514';
+  end if;
+  update public.driver_profiles dp
+     set subscription_plan = p_plan,
+         subscription_status = p_status,
+         subscription_start = p_start_date,
+         subscription_end = p_end_date,
+         subscription_amount = p_amount,
+         subscription_auto_renew = p_auto_renew,
+         subscription_note = p_note,
+         updated_at = now()
+   where dp.user_id = p_driver_id;
+  if not found then
+    raise exception 'Driver not found' using errcode = 'P0002';
+  end if;
+  return true;
+end $$;
+
+-- كل السائقين للوحة الإشراف، بخلاف nearby_drivers الذي يعرض المتاحين فقط.
+create or replace function public.admin_driver_accounts()
+returns table (
+  driver_id                uuid,
+  full_name                text,
+  email                    text,
+  phone                    text,
+  vehicle_model            text,
+  plate_number             text,
+  status                   text,
+  is_online                boolean,
+  total_seats              integer,
+  available_seats          integer,
+  rating_average           numeric,
+  rating_count             integer,
+  subscription_plan        text,
+  subscription_status      text,
+  subscription_start       timestamptz,
+  subscription_end         timestamptz,
+  subscription_amount      numeric,
+  subscription_auto_renew  boolean,
+  subscription_note        text
+)
+language plpgsql
+stable
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  return query
+    select dp.user_id,
+           u.full_name,
+           u.email,
+           u.phone,
+           dp.vehicle_model,
+           dp.plate_number,
+           dp.status::text,
+           coalesce(dl.is_online, false),
+           dp.total_seats,
+           dp.available_seats,
+           dp.rating_average,
+           dp.rating_count,
+           dp.subscription_plan,
+           dp.subscription_status,
+           dp.subscription_start,
+           dp.subscription_end,
+           dp.subscription_amount,
+           dp.subscription_auto_renew,
+           dp.subscription_note
+      from public.driver_profiles dp
+      join public.users u on u.id = dp.user_id
+      left join public.driver_locations dl on dl.driver_id = dp.user_id
+     order by dp.created_at desc;
+end $$;
+
 -- صلاحيات التنفيذ: المكالمات من العملاء عبر authenticated فقط.
 revoke all on function public.is_admin() from public;
 revoke all on function public.accept_booking(uuid) from public;
@@ -766,6 +923,9 @@ revoke all on function public.issue_phone_otp(text) from public;
 revoke all on function public.grant_admin_message_access(uuid) from public;
 revoke all on function public.update_booking_trip(uuid, numeric, timestamptz) from public;
 revoke all on function public.mark_booking_boarded(uuid) from public;
+revoke all on function public.admin_set_driver_status(uuid, text) from public;
+revoke all on function public.admin_set_driver_subscription(uuid, text, text, timestamptz, timestamptz, numeric, boolean, text) from public;
+revoke all on function public.admin_driver_accounts() from public;
 
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.accept_booking(uuid) to authenticated;
@@ -779,6 +939,9 @@ grant execute on function public.issue_phone_otp(text) to authenticated;
 grant execute on function public.grant_admin_message_access(uuid) to authenticated;
 grant execute on function public.update_booking_trip(uuid, numeric, timestamptz) to authenticated;
 grant execute on function public.mark_booking_boarded(uuid) to authenticated;
+grant execute on function public.admin_set_driver_status(uuid, text) to authenticated;
+grant execute on function public.admin_set_driver_subscription(uuid, text, text, timestamptz, timestamptz, numeric, boolean, text) to authenticated;
+grant execute on function public.admin_driver_accounts() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 6. Column privileges that enforce "cannot change this column" rules

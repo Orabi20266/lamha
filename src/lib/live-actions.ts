@@ -2,7 +2,12 @@
 
 import { UNIVERSITY_LOCATION } from "./geo";
 import { getSupabase } from "./supabase";
-import type { GeoPoint, QuickConditionKey } from "./types";
+import type {
+  DriverSubscription,
+  DriverVerification,
+  GeoPoint,
+  QuickConditionKey,
+} from "./types";
 
 /** تحويل نقطة إلى صيغة WKT المقبولة من عمود geography في PostGIS. */
 function wkt(point: GeoPoint) {
@@ -20,6 +25,23 @@ export const liveAcceptBooking = (bookingId: string) => rpc("accept_booking", { 
 export const liveRejectBooking = (bookingId: string) => rpc("reject_booking", { p_booking_id: bookingId });
 export const liveCancelBooking = (bookingId: string) => rpc("cancel_booking", { p_booking_id: bookingId });
 export const liveCompleteTrip = (tripId: string) => rpc("complete_trip", { p_trip_id: tripId });
+
+/** المشرف وحده يغيّر حالة حساب السائق (اعتماد، إيقاف، عودة للعمل). */
+export const liveSetDriverAccountStatus = (driverId: string, status: DriverVerification) =>
+  rpc("admin_set_driver_status", { p_driver_id: driverId, p_status: status });
+
+/** المشرف وحده يحدّث خطة اشتراك السائق ومدتها وحالتها. */
+export const liveSetDriverSubscription = (driverId: string, subscription: DriverSubscription) =>
+  rpc("admin_set_driver_subscription", {
+    p_driver_id: driverId,
+    p_plan: subscription.plan,
+    p_status: subscription.status,
+    p_start_date: new Date(subscription.startDate).toISOString(),
+    p_end_date: new Date(subscription.endDate).toISOString(),
+    p_amount: subscription.amount,
+    p_auto_renew: subscription.autoRenew,
+    p_note: subscription.note ?? null,
+  });
 
 /** السائق وحده يحدّد سعر الرحلة وموعدها للحجز الذي قبلَه. */
 export const liveUpdateBookingTrip = (

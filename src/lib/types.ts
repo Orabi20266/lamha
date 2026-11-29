@@ -15,6 +15,19 @@ export type BookingStatus =
   | "completed";
 
 export type DriverVerification = "pending" | "approved" | "rejected" | "suspended";
+export type SubscriptionPlan = "free" | "weekly" | "monthly" | "quarterly" | "yearly";
+export type SubscriptionStatus = "trial" | "active" | "expired" | "suspended";
+
+export interface DriverSubscription {
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  startDate: number;
+  endDate: number;
+  amount: number;
+  autoRenew: boolean;
+  note?: string;
+  updatedAt: number;
+}
 export type TripStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
 
 export interface GeoPoint {
@@ -58,6 +71,8 @@ export interface Driver {
   ratingAverage: number;
   ratingCount: number;
   status: DriverVerification;
+  /** اشتراك السائق الذي يديره المشرف (الخطة، الانتهاء، الحالة). */
+  subscription?: DriverSubscription;
   isOnline: boolean;
   location: GeoPoint;
   completedTrips: number;

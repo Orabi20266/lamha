@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { MAP_BOUNDS, distanceMeters, fareFromMeters, UNIVERSITY_LOCATION } from "@/lib/geo";
+import { SUBSCRIPTION_PLANS, makeSubscription, planEndDate } from "@/lib/subscriptions";
 import {
   liveAcceptBooking,
   liveCancelBooking,
@@ -11,6 +12,8 @@ import {
   liveInsertMessage,
   liveInsertRating,
   liveRejectBooking,
+  liveSetDriverAccountStatus,
+  liveSetDriverSubscription,
   liveSetOnline,
   liveSetSeats,
   liveUpdateApplication,
@@ -34,6 +37,8 @@ import type {
   Booking,
   Driver,
   DriverApplication,
+  DriverSubscription,
+  DriverVerification,
   GeoPoint,
   MapFocus,
   Message,
@@ -41,6 +46,7 @@ import type {
   Rating,
   Role,
   Student,
+  SubscriptionPlan,
   Toast,
   Trip,
 } from "@/lib/types";
@@ -135,6 +141,11 @@ interface LamhaStore {
   addApplication: (application: DriverApplication) => void;
   approveApplication: (applicationId: string) => void;
   rejectApplication: (applicationId: string, reason: string) => void;
+  setDriverAccountStatus: (driverId: string, status: DriverVerification) => void;
+  updateDriverSubscription: (
+    driverId: string,
+    patch: Partial<DriverSubscription> & { plan?: SubscriptionPlan },
+  ) => void;
 
   pushToast: (title: string, detail: string | undefined, tone: Toast["tone"]) => void;
   dismissToast: (id: string) => void;
@@ -718,6 +729,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       },
       completedTrips: 0,
       about: "سائق جديد في لمحة، مرحباً بك في أول رحلة.",
+      subscription: makeSubscription("free"),
     };
     set((current) => ({
       applications: current.applications.map((item) =>
@@ -740,5 +752,62 @@ export const useLamha = create<LamhaStore>((set, get) => ({
     }));
     if (state.mode === "live") void liveUpdateApplication(applicationId, "rejected", reason);
     state.pushToast("تم رفض الطلب", "أُرسل سبب الرفض إلى السائق.", "info");
+  },
+
+  setDriverAccountStatus: (driverId, status) => {
+    const state = get();
+    const driver = state.drivers.find((item) => item.id === driverId);
+    if (!driver || driver.status === status) return;
+    set((current) => ({
+      drivers: current.drivers.map((item) =>
+        item.id === driverId
+          ? { ...item, status, isOnline: status === "suspended" ? false : item.isOnline }
+          : item,
+      ),
+    }));
+    if (state.mode === "live") void liveSetDriverAccountStatus(driverId, status);
+    const labels: Record<DriverVerification, string> = {
+      pending: "قيد المراجعة",
+      approved: "معتمد وظاهر للطلاب",
+      rejected: "مرفوض",
+      suspended: "موقوف عن العمل",
+    };
+    state.pushToast("تم تحديث حساب السائق", `${driver.name}: ${labels[status]}.`, "success");
+  },
+
+  updateDriverSubscription: (driverId, patch) => {
+    const state = get();
+    const driver = state.drivers.find((item) => item.id === driverId);
+    if (!driver) return;
+    const base = driver.subscription ?? makeSubscription("free");
+    const plan = patch.plan ?? base.plan;
+    const now = Date.now();
+    const startDate = patch.startDate ?? (patch.plan ? now : base.startDate);
+    const endDate = patch.endDate ?? (patch.plan ? planEndDate(plan, now) : base.endDate);
+    const status =
+      patch.status ??
+      (endDate <= now ? "expired" : base.status === "suspended" ? "suspended" : plan === "free" ? "trial" : "active");
+    const next: DriverSubscription = {
+      ...base,
+      plan,
+      status,
+      startDate,
+      endDate,
+      amount: patch.amount ?? (patch.plan ? SUBSCRIPTION_PLANS[plan].amount : base.amount),
+      autoRenew: patch.autoRenew ?? base.autoRenew,
+      note: patch.note ?? base.note,
+      updatedAt: now,
+    };
+    set((current) => ({
+      drivers: current.drivers.map((item) =>
+        item.id === driverId ? { ...item, subscription: next } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveSetDriverSubscription(driverId, next);
+    state.pushToast(
+      "تم تحديث الاشتراك",
+      `${driver.name} · ${SUBSCRIPTION_PLANS[plan].label} · ${new Intl.DateTimeFormat("ar", { dateStyle: "medium" }).format(endDate)}`,
+      "success",
+    );
   },
 }));

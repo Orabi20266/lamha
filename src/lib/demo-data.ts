@@ -1,4 +1,6 @@
 import { distanceMeters, fareFromMeters } from "./geo";
+import { DAY_MS, SUBSCRIPTION_PLANS, makeSubscription } from "./subscriptions";
+import type { SubscriptionPlan, SubscriptionStatus } from "./types";
 import { documentPlaceholder, vehiclePhoto } from "./visuals";
 import type {
   Booking,
@@ -11,6 +13,28 @@ import type {
 } from "./types";
 
 export const DEMO_OTP = "123456";
+
+/** اشتراك تجريبي بمدة متبقية محددة ليعرض المشرف حالات مختلفة عند فتح لوحته. */
+function demoSubscription(
+  plan: SubscriptionPlan,
+  daysLeft: number,
+  status?: SubscriptionStatus,
+  note?: string,
+) {
+  const now = Date.now();
+  return makeSubscription(
+    plan,
+    {
+      startDate: now - (SUBSCRIPTION_PLANS[plan].days - daysLeft) * DAY_MS,
+      endDate: now + daysLeft * DAY_MS,
+      status: status ?? (plan === "free" ? "trial" : "active"),
+      autoRenew: status !== "suspended" && plan !== "free",
+      note,
+      updatedAt: now - DAY_MS,
+    },
+    now,
+  );
+}
 
 export const demoStudents: Student[] = [
   {
@@ -79,6 +103,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9548, lng: 35.1936 },
     completedTrips: 61,
     about: "أدرّس في الجامعة وأتوجه يومياً إلى حرم بيرزيت من الساعة 7 صباحاً. أفضّل الرحلة الهادئة.",
+    subscription: demoSubscription("monthly", 18),
   },
   {
     id: "drv-2",
@@ -99,6 +124,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9631, lng: 35.2064 },
     completedTrips: 118,
     about: "رحلات صباحية ومنتظمة بين رام الله وحرم بيرزيت. المكيف يعمل دائماً.",
+    subscription: demoSubscription("yearly", 214),
   },
   {
     id: "drv-3",
@@ -119,6 +145,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9472, lng: 35.1822 },
     completedTrips: 34,
     about: "متاح بعد صلاة الفجر حتى التاسعة صباحاً، ويمكنني إيصال الطلاب داخل حرم الجامعة.",
+    subscription: demoSubscription("weekly", 3, "active", "اشتراك قصير ينتهي قريباً — يُنبّه عند التجديد."),
   },
   {
     id: "drv-4",
@@ -139,6 +166,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9764, lng: 35.2155 },
     completedTrips: 76,
     about: "سيارة عائلية كبيرة، المقاعد ممتلئة في أغلب الرحلات الصباحية.",
+    subscription: demoSubscription("monthly", -6, "expired"),
   },
   {
     id: "drv-5",
@@ -159,6 +187,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9335, lng: 35.1946 },
     completedTrips: 14,
     about: "طالب دراسات عليا، أعمل من المنزل وأقطع طريق البيرة–بيرزيت مرتين في الأسبوع.",
+    subscription: demoSubscription("free", 11),
   },
   {
     id: "drv-6",
@@ -179,6 +208,7 @@ export const demoDrivers: Driver[] = [
     location: { lat: 31.9882, lng: 35.2271 },
     completedTrips: 27,
     about: "أبدأ يومي من البيرة وأتوقف عند مدخل بيرزيت قبل الجامعة.",
+    subscription: demoSubscription("quarterly", 52, "suspended", "أُوقف بناءً على طلب السائق لحين العودة."),
   },
 ];
 
