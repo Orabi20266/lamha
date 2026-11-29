@@ -1,4 +1,4 @@
-:HL["/lamha/_next/static/chunks/0p5u61fad3x_-.css","style"]
+:HL["/lamha/_next/static/chunks/2pz2u74cwbujy.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"supervisor-console","h":96,"c":"$Q2"}]]
-0:{"b":"hgPnb05bSwaqk147Yeb0C","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"tN0SSxXLcf9zPdFgLBo40","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
