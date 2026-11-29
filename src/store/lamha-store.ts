@@ -14,9 +14,12 @@ import {
   liveSetOnline,
   liveSetSeats,
   liveUpdateApplication,
+  liveUpdateBookingTrip,
   liveUpdateDriverLocation,
+  liveMarkBookingBoarded,
 } from "@/lib/live-actions";
 import {
+  demoAcceptedBooking,
   demoApplications,
   demoDrivers,
   demoMessages,
@@ -87,6 +90,7 @@ interface LamhaStore {
   setPickingTarget: (target: "pickup" | "destination" | null) => void;
   focusOnMap: (kind: "pickup" | "destination") => void;
   focusDriverOnMap: (driverId: string) => void;
+  focusStudentOnMap: (bookingId: string) => void;
   clearMapFocus: () => void;
   selectDriver: (driverId: string | null) => void;
   setMapExpanded: (expanded: boolean) => void;
@@ -116,6 +120,9 @@ interface LamhaStore {
   grantAdminAccess: (bookingId: string) => void;
   openConversation: (bookingId: string) => void;
   acceptBooking: (bookingId: string) => boolean;
+  setBookingFare: (bookingId: string, fare: number) => void;
+  setBookingSchedule: (bookingId: string, timestamp: number) => void;
+  markBoarded: (bookingId: string) => void;
   rejectBooking: (bookingId: string) => boolean;
   cancelBooking: (bookingId: string) => void;
   completeTripForDriver: (driverId: string) => void;
@@ -149,7 +156,7 @@ const initialState = {
   adminUnlocked: false,
   students: demoStudents,
   drivers: demoDrivers,
-  bookings: [demoTemporaryBooking],
+  bookings: [demoTemporaryBooking, demoAcceptedBooking],
   messages: demoMessages,
   trips: demoTrips,
   ratings: demoRatings,
@@ -234,6 +241,21 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       },
     });
   },
+  focusStudentOnMap: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking) return;
+    const student = state.students.find((item) => item.id === booking.studentId);
+    const boarded = Boolean(booking.boardedAt);
+    set({
+      mapFocus: {
+        kind: "student",
+        id: bookingId,
+        point: boarded ? booking.pickup : (student?.location ?? booking.pickup),
+        label: `${student?.name ?? "الطالب"} · ${boarded ? "صعد المركبة" : "الموقع المباشر"}`,
+      },
+    });
+  },
   clearMapFocus: () => set({ mapFocus: null }),
   setDriverLocation: (driverId, point) =>
     set((current) => {
@@ -264,15 +286,37 @@ export const useLamha = create<LamhaStore>((set, get) => ({
           },
         };
       });
+      // الطلاب المحجوزون يبثّون موقعاً متحركاً حتى لحظة صعودهم؛ بعدها يتوقف التتبّع.
+      const tracked = new Set(
+        current.bookings
+          .filter((booking) => booking.status === "accepted" && !booking.boardedAt)
+          .map((booking) => booking.studentId),
+      );
+      const students = current.students.map((student) => {
+        if (!tracked.has(student.id)) return student;
+        return {
+          ...student,
+          location: {
+            lat: clamp(student.location.lat + (Math.random() - 0.5) * 0.00025, MAP_BOUNDS.minLat, MAP_BOUNDS.maxLat),
+            lng: clamp(student.location.lng + (Math.random() - 0.5) * 0.00025, MAP_BOUNDS.minLng, MAP_BOUNDS.maxLng),
+          },
+        };
+      });
       const focusedId = current.mapFocus?.kind === "driver" ? current.mapFocus.id : null;
       const focusedDriver = focusedId ? drivers.find((driver) => driver.id === focusedId) : null;
-      return {
-        drivers,
-        mapFocus:
-          focusedDriver && current.mapFocus
-            ? { ...current.mapFocus, point: focusedDriver.location }
-            : current.mapFocus,
-      };
+      const focusedBooking =
+        current.mapFocus?.kind === "student"
+          ? current.bookings.find((booking) => booking.id === current.mapFocus?.id)
+          : null;
+      const focusedStudent = focusedBooking
+        ? students.find((student) => student.id === focusedBooking.studentId)
+        : null;
+      let mapFocus = current.mapFocus;
+      if (focusedDriver && mapFocus) mapFocus = { ...mapFocus, point: focusedDriver.location };
+      if (focusedStudent && focusedBooking && !focusedBooking.boardedAt && mapFocus) {
+        mapFocus = { ...mapFocus, point: focusedStudent.location };
+      }
+      return { drivers, students, mapFocus };
     }),
   selectDriver: (driverId) => set({ selectedDriverId: driverId }),
   setMapExpanded: (mapExpanded) => set({ mapExpanded, pickingTarget: null }),
@@ -399,7 +443,13 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       ),
       bookings: current.bookings.map((item) =>
         item.id === bookingId
-          ? { ...item, status: "accepted" as const, respondedAt: Date.now(), tripId }
+          ? {
+              ...item,
+              status: "accepted" as const,
+              respondedAt: Date.now(),
+              tripId,
+              scheduledAt: item.scheduledAt ?? Date.now() + 30 * 60 * 1000,
+            }
           : item,
       ),
       trips: [
@@ -411,6 +461,57 @@ export const useLamha = create<LamhaStore>((set, get) => ({
     const student = state.students.find((item) => item.id === booking.studentId);
     state.pushToast("تم قبول الطلب", `أُضيف ${student?.name ?? "الطالب"} إلى ركابك.`, "success");
     return true;
+  },
+
+  setBookingFare: (bookingId, fare) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "accepted") return;
+    const value = Math.round(Number(fare) * 100) / 100;
+    if (!Number.isFinite(value) || value < 0 || value === booking.fare) return;
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, fare: value } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveUpdateBookingTrip(bookingId, { fare: value });
+    state.pushToast("تم تحديث سعر الرحلة", `السعر الجديد ${value.toFixed(2)} ₪.`, "success");
+  },
+
+  setBookingSchedule: (bookingId, timestamp) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "accepted" || !Number.isFinite(timestamp) || timestamp <= 0) return;
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, scheduledAt: timestamp } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveUpdateBookingTrip(bookingId, { scheduledAt: timestamp });
+    state.pushToast(
+      "تم تحديد الموعد",
+      new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(timestamp),
+      "success",
+    );
+  },
+
+  markBoarded: (bookingId) => {
+    const state = get();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking || booking.status !== "accepted" || booking.boardedAt) return;
+    const now = Date.now();
+    set((current) => ({
+      bookings: current.bookings.map((item) =>
+        item.id === bookingId ? { ...item, boardedAt: now } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveMarkBookingBoarded(bookingId);
+    const student = state.students.find((item) => item.id === booking.studentId);
+    state.pushToast(
+      "تم تسجيل الصعود",
+      `${student?.name ?? "الطالب"} صعد المركبة. توقف عرض موقعه المباشر.`,
+      "success",
+    );
   },
 
   rejectBooking: (bookingId) => {

@@ -20,6 +20,21 @@ export const liveAcceptBooking = (bookingId: string) => rpc("accept_booking", { 
 export const liveRejectBooking = (bookingId: string) => rpc("reject_booking", { p_booking_id: bookingId });
 export const liveCancelBooking = (bookingId: string) => rpc("cancel_booking", { p_booking_id: bookingId });
 export const liveCompleteTrip = (tripId: string) => rpc("complete_trip", { p_trip_id: tripId });
+
+/** السائق وحده يحدّد سعر الرحلة وموعدها للحجز الذي قبلَه. */
+export const liveUpdateBookingTrip = (
+  bookingId: string,
+  update: { fare?: number; scheduledAt?: number },
+) =>
+  rpc("update_booking_trip", {
+    p_booking_id: bookingId,
+    p_fare: update.fare ?? null,
+    p_scheduled_at: update.scheduledAt ? new Date(update.scheduledAt).toISOString() : null,
+  });
+
+/** لحظة صعود الطالب: بعدها يتوقف عرض موقعه المباشر للسائق. */
+export const liveMarkBookingBoarded = (bookingId: string) =>
+  rpc("mark_booking_boarded", { p_booking_id: bookingId });
 export const liveVerifyOtp = (phone: string, code: string) => rpc("verify_phone_otp", { p_phone: phone, p_code: code });
 export const liveIssueOtp = (phone: string) => rpc("issue_phone_otp", { p_phone: phone });
 

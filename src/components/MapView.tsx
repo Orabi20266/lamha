@@ -7,7 +7,7 @@ import { useLamha } from "@/store/lamha-store";
 import { OsmMap, type MapMarker } from "./OsmMap";
 
 function useMarkers(): MapMarker[] {
-  const { role, drivers, students, bookings, pickup, destination, selectedDriverId, selectDriver, currentDriverId } = useLamha();
+  const { role, drivers, students, bookings, pickup, destination, selectedDriverId, selectDriver, currentDriverId, focusStudentOnMap } = useLamha();
 
   return useMemo(() => {
     const markers: MapMarker[] = [];
@@ -42,12 +42,22 @@ function useMarkers(): MapMarker[] {
         .filter((booking) => booking.driverId === currentDriverId && booking.status === "accepted")
         .forEach((booking) => {
           const student = students.find((item) => item.id === booking.studentId);
+          const boarded = Boolean(booking.boardedAt);
           markers.push({
             id: `student-${booking.id}`,
             kind: "student",
-            point: booking.pickup,
+            point: boarded ? booking.pickup : (student?.location ?? booking.pickup),
             label: student?.name ?? "طالب محجوز",
-            sublabel: booking.pickupLabel,
+            sublabel: boarded
+              ? "صعد المركبة · توقف التتبّع"
+              : `موقع مباشر · ${booking.pickupLabel}`,
+            onClick: () => focusStudentOnMap(booking.id),
+          });
+          markers.push({
+            id: `booking-destination-${booking.id}`,
+            kind: "destination",
+            point: booking.destination,
+            label: booking.destinationLabel,
           });
         });
     } else {
@@ -65,7 +75,7 @@ function useMarkers(): MapMarker[] {
     }
     void selectedDriverId;
     return markers;
-  }, [role, drivers, students, bookings, pickup, destination, selectDriver, selectedDriverId, currentDriverId]);
+  }, [role, drivers, students, bookings, pickup, destination, selectDriver, selectedDriverId, currentDriverId, focusStudentOnMap]);
 }
 
 export function MapView() {
@@ -74,6 +84,7 @@ export function MapView() {
     pickup,
     destination,
     drivers,
+    students,
     selectedDriverId,
     bookings,
     currentDriverId,
@@ -88,12 +99,15 @@ export function MapView() {
     if (role === "driver") {
       const driver = drivers.find((item) => item.id === currentDriverId);
       const booking = bookings.find(
-        (item) => item.driverId === currentDriverId && item.status === "accepted",
+        (item) => item.driverId === currentDriverId && item.status === "accepted" && !item.boardedAt,
       );
-      if (driver && booking) return [driver.location, booking.pickup];
+      if (driver && booking) {
+        const student = students.find((item) => item.id === booking.studentId);
+        return [driver.location, student?.location ?? booking.pickup];
+      }
     }
     return null;
-  }, [role, drivers, selectedDriverId, pickup, destination, bookings, currentDriverId]);
+  }, [role, drivers, students, selectedDriverId, pickup, destination, bookings, currentDriverId]);
 
   // الخريطة الأساسية تعتمد على OpenStreetMap دائماً: بلا مفتاح API، وبكل العلامات والتحكم.
   return <OsmMap markers={markers} route={route} />;

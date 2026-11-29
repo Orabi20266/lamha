@@ -22,7 +22,7 @@ export interface GeoPoint {
   lng: number;
 }
 
-export type MapFocusKind = "pickup" | "destination" | "driver";
+export type MapFocusKind = "pickup" | "destination" | "driver" | "student";
 
 export interface MapFocus {
   kind: MapFocusKind;
@@ -76,6 +76,10 @@ export interface Booking {
   customNote: string;
   distanceMeters: number;
   fare: number;
+  /** الموعد الذي يحدّده السائق للرحلة (وقتياً بالمللي ثانية). */
+  scheduledAt?: number;
+  /** لحظة صعود الطالب إلى المركبة؛ بعدها يتوقف تتبّع موقعه. */
+  boardedAt?: number;
   adminAccessGranted?: boolean;
   status: BookingStatus;
   createdAt: number;

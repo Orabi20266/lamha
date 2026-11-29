@@ -271,6 +271,26 @@ export const demoTemporaryBooking: Booking = {
   createdAt: Date.now() - 1000 * 60 * 3,
 };
 
+/** حجز مقبول مسبقاً ليظهر للسائق فور فتح لوحته مع طالب وموقع مباشر وموعد محدد. */
+export const demoAcceptedBooking: Booking = {
+  id: "book-accepted-1",
+  driverId: "drv-1",
+  studentId: "stu-2",
+  pickup: demoStudents[1].location,
+  destination: { lat: 31.9589, lng: 35.1886 },
+  pickupLabel: "سكن الطلبة، البيرة",
+  destinationLabel: "جامعة بيرزيت، المبنى الأكاديمي",
+  conditions: ["ac_on", "quiet_ride"],
+  customNote: "أحتاج الوصول قبل بدء المحاضرة.",
+  distanceMeters: distanceMeters(demoStudents[1].location, { lat: 31.9589, lng: 35.1886 }),
+  fare: 18,
+  scheduledAt: Date.now() + 1000 * 60 * 35,
+  status: "accepted",
+  createdAt: Date.now() - 1000 * 60 * 12,
+  respondedAt: Date.now() - 1000 * 60 * 10,
+  tripId: "trip-demo-1",
+};
+
 export const demoMessages: Message[] = [
   {
     id: "msg-1",

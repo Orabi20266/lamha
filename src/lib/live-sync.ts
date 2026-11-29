@@ -119,6 +119,8 @@ function mapBooking(
     customNote: bookingConditions.find((item) => item.condition_key === "custom")?.custom_note ?? "",
     distanceMeters: Number(row.distance_meters ?? 0),
     fare: Number(row.fare ?? 0),
+    scheduledAt: row.scheduled_at ? toMillis(row.scheduled_at) : undefined,
+    boardedAt: row.boarded_at ? toMillis(row.boarded_at) : undefined,
     adminAccessGranted: row.admin_access_granted === true,
     status: row.status as Booking["status"],
     createdAt: toMillis(row.created_at),

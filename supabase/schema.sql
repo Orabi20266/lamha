@@ -143,6 +143,9 @@ alter table public.bookings add column if not exists destination_label text;
 alter table public.bookings add column if not exists distance_meters double precision not null default 0;
 alter table public.bookings add column if not exists fare numeric(10, 2) not null default 0;
 alter table public.bookings add column if not exists admin_access_granted boolean not null default false;
+-- السائق يحدّد السعر والموعد، ولحظة صعود الطالب توقف تتبّع موقعه المباشر.
+alter table public.bookings add column if not exists scheduled_at timestamptz;
+alter table public.bookings add column if not exists boarded_at timestamptz;
 
 create table if not exists public.booking_conditions (
   id            uuid primary key default gen_random_uuid(),
@@ -405,6 +408,61 @@ begin
     'trip_id', v_trip_id,
     'available_seats', v_new_seats
   );
+end $$;
+
+-- تحديث السعر والموعد من السائق مالك الحجز المقبول فقط.
+create or replace function public.update_booking_trip(
+  p_booking_id uuid,
+  p_fare numeric default null,
+  p_scheduled_at timestamptz default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if p_fare is not null and p_fare < 0 then
+    raise exception 'Invalid fare' using errcode = '23514';
+  end if;
+  update public.bookings b
+     set fare         = coalesce(p_fare, b.fare),
+         scheduled_at = coalesce(p_scheduled_at, b.scheduled_at)
+   where b.id = p_booking_id
+     and b.driver_id = v_uid
+     and b.status = 'accepted'::public.booking_status;
+  if not found then
+    raise exception 'You do not own this accepted booking' using errcode = '42501';
+  end if;
+  return true;
+end $$;
+
+-- تسجيل صعود الطالب: يتوقف عندها عرض موقعه المباشر للسائق.
+create or replace function public.mark_booking_boarded(p_booking_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  update public.bookings b
+     set boarded_at = now()
+   where b.id = p_booking_id
+     and b.driver_id = v_uid
+     and b.status = 'accepted'::public.booking_status
+     and b.boarded_at is null;
+  if not found then
+    raise exception 'Booking not found or already boarded' using errcode = '42501';
+  end if;
+  return true;
 end $$;
 
 create or replace function public.reject_booking(p_booking_id uuid)
@@ -706,6 +764,8 @@ revoke all on function public.verify_phone_otp(text, text) from public;
 revoke all on function public.driver_booking_students(uuid) from public;
 revoke all on function public.issue_phone_otp(text) from public;
 revoke all on function public.grant_admin_message_access(uuid) from public;
+revoke all on function public.update_booking_trip(uuid, numeric, timestamptz) from public;
+revoke all on function public.mark_booking_boarded(uuid) from public;
 
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.accept_booking(uuid) to authenticated;
@@ -717,6 +777,8 @@ grant execute on function public.verify_phone_otp(text, text) to authenticated;
 grant execute on function public.driver_booking_students(uuid) to authenticated;
 grant execute on function public.issue_phone_otp(text) to authenticated;
 grant execute on function public.grant_admin_message_access(uuid) to authenticated;
+grant execute on function public.update_booking_trip(uuid, numeric, timestamptz) to authenticated;
+grant execute on function public.mark_booking_boarded(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 6. Column privileges that enforce "cannot change this column" rules
