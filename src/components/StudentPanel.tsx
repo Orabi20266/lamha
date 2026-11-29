@@ -40,6 +40,7 @@ import {
   loadGoogleMaps,
 } from "@/lib/google-maps";
 import type { Booking, Driver, QuickConditionKey } from "@/lib/types";
+import { wazeDirectionsUrl } from "@/lib/waze";
 import { useLamha } from "@/store/lamha-store";
 import { RelativeTime } from "./RelativeTime";
 import {
@@ -201,8 +202,8 @@ function RoutePicker() {
               onClick={() => focusOnMap("pickup")}
               disabled={!pickup}
               className="icon-button disabled:opacity-40"
-              title="إظهار نقطة الانطلاق على خريطة Google"
-              aria-label="إظهار نقطة الانطلاق على خريطة Google"
+              title="إظهار نقطة الانطلاق على الخريطة"
+              aria-label="إظهار نقطة الانطلاق على الخريطة"
             >
               <Crosshair size={16} />
             </button>
@@ -245,8 +246,8 @@ function RoutePicker() {
               onClick={() => focusOnMap("destination")}
               disabled={!destination}
               className="icon-button disabled:opacity-40"
-              title="إظهار الوجهة على خريطة Google"
-              aria-label="إظهار الوجهة على خريطة Google"
+              title="إظهار الوجهة على الخريطة"
+              aria-label="إظهار الوجهة على الخريطة"
             >
               <Crosshair size={16} />
             </button>
@@ -340,6 +341,14 @@ function RoutePicker() {
         <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
           <Badge tone="info"><Route size={13} /> المسافة المقدّرة: {formatDistance(tripDistance)}</Badge>
           <Badge tone="success"><Wallet size={13} /> الأجرة التقديرية: {formatFare(fareFromMeters(tripDistance))}</Badge>
+          <a
+            href={wazeDirectionsUrl(pickup, destination)}
+            target="_blank"
+            rel="noreferrer"
+            className="chip"
+          >
+            <ExternalLink size={13} /> الاتجاهات في Waze
+          </a>
         </div>
       )}
       <button
@@ -726,12 +735,20 @@ function BookingDetailsModal({ booking, onClose }: { booking: Booking; onClose: 
 
         <div className="flex flex-wrap gap-2 pt-2">
           <a
-            href={googleDirectionsUrl(booking.pickup, booking.destination)}
+            href={wazeDirectionsUrl(booking.pickup, booking.destination)}
             target="_blank"
             rel="noreferrer"
             className="btn-primary"
           >
-            <ExternalLink size={16} /> فتح المسار في Google Maps
+            <ExternalLink size={16} /> فتح المسار في Waze
+          </a>
+          <a
+            href={googleDirectionsUrl(booking.pickup, booking.destination)}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-pill h-11"
+          >
+            <ExternalLink size={16} /> Google Maps
           </a>
           <Link
             href="/messages"

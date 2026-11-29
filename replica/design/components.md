@@ -54,7 +54,7 @@ Names follow the recon component list. Tokens come from `tokens.css`. Every comp
 
 ## Map canvas
 
-- variants: embedded display, OSM picker, focus overlay
+- variants: OSM/Leaflet display, point-picking mode, focus overlay, Waze/Google external links
 - states: idle, point focused, live driver, reverse geocoding, load error
 - tokens: canvas behind, surface controls, focus ring on controls
 - a11y: every map control has an Arabic `aria-label`, picker instructions are live text

@@ -66,7 +66,7 @@ F04 Supervisor reviews a granted conversation
 | Suggestion menu | recent, set on map, change city | collapsed, open, selected | S02 |
 | Chip | time, rider, quick location, role | default, pressed, disabled | S01, S05, S06, S09 |
 | Primary button | Search, Confirm booking, Continue | default, hover, active, focus, disabled, loading | all screens |
-| Map canvas | embedded display, interactive picker | idle, focused point, live driver, loading | S01, S03, S05 |
+| Map canvas | OSM/Leaflet display with marker layer | idle, focused point, live driver, picking, loading | S01, S03, S05 |
 | Ride / driver card | compact, expanded, selected | default, hover, selected, unavailable | S04, S05 |
 | Modal | booking details, review, confirmation | open, reviewing, confirming, error | S05 |
 | Thread / message bubble | own, other, granted admin view | read, unread, empty | S07, S09 |

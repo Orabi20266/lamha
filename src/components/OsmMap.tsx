@@ -2,36 +2,44 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
+import { Crosshair, ExternalLink } from "lucide-react";
 import { reversePlace } from "@/lib/free-geocode";
-import { MAIN_MAP_CENTER, MAIN_MAP_ZOOM } from "@/lib/google-maps";
+import {
+  googleDirectionsUrl,
+  googleMapLink,
+  MAIN_MAP_CENTER,
+  MAIN_MAP_ZOOM,
+} from "@/lib/google-maps";
 import { UNIVERSITY_LOCATION, UNIVERSITY_NAME, getCurrentPosition } from "@/lib/geo";
-import type { GeoPoint } from "@/lib/types";
+import type { GeoPoint, MapFocus } from "@/lib/types";
+import { wazeDirectionsUrl, wazeMapUrl } from "@/lib/waze";
 import { useLamha } from "@/store/lamha-store";
 import { MapControls } from "./MapControls";
 
-interface PickerMarker {
+export type MapMarkerKind = "driver" | "student" | "pickup" | "destination";
+
+export interface MapMarker {
   id: string;
-  kind: "driver" | "student" | "pickup" | "destination";
+  kind: MapMarkerKind;
   point: GeoPoint;
   label: string;
+  sublabel?: string;
+  onClick?: () => void;
 }
 
-const MARKER_COLORS: Record<PickerMarker["kind"], string> = {
+const MARKER_COLORS: Record<MapMarkerKind, string> = {
   driver: "#10B981",
   student: "#0284C7",
   pickup: "#0284C7",
   destination: "#F59E0B",
 };
 
-/**
- * خريطة اختيار النقطة مجانية بالكامل: بلاطات OpenStreetMap + بحث Photon، بلا مفتاح API.
- * تظهر فقط أثناء اختيار الانطلاق أو الوجهة، ثم يعود العرض إلى تضمين Google Maps.
- */
-export function OsmPickerMap({
+/** الخريطة الرئيسية: OpenStreetMap/Leaflet مجانية دائماً، بلا مفتاح API ولا تضمين محجوب. */
+export function OsmMap({
   markers,
   route,
 }: {
-  markers: PickerMarker[];
+  markers: MapMarker[];
   route: [GeoPoint, GeoPoint] | null;
 }) {
   const {
@@ -43,12 +51,15 @@ export function OsmPickerMap({
     pickup,
     destination,
     pushToast,
+    mapFocus,
+    clearMapFocus,
   } = useLamha();
   const containerRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const layerRef = useRef<Leaflet.LayerGroup | null>(null);
   const routeRef = useRef<Leaflet.Polyline | null>(null);
+  const focusRef = useRef<Leaflet.Circle | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
   const pickingRef = useRef(pickingTarget);
   const setPickupRef = useRef(setPickup);
@@ -74,6 +85,8 @@ export function OsmPickerMap({
           zoomControl: false,
           attributionControl: true,
           preferCanvas: true,
+          // على اللمس لا نخطف تمرير الصفحة؛ التكبير يتم بأزرار التحكم.
+          scrollWheelZoom: window.matchMedia("(pointer: fine)").matches,
         }).setView([center.lat, center.lng], zoom);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
@@ -100,13 +113,14 @@ export function OsmPickerMap({
         observerRef.current = new ResizeObserver(() => map.invalidateSize());
         observerRef.current.observe(containerRef.current);
       } catch {
-        if (!cancelled) setError("تعذّر تحميل خريطة الاختيار. تحقق من اتصال الإنترنت.");
+        if (!cancelled) setError("تعذّر تحميل الخريطة. تحقق من اتصال الإنترنت.");
       }
     })();
     return () => {
       cancelled = true;
       observerRef.current?.disconnect();
       observerRef.current = null;
+      focusRef.current?.remove();
       routeRef.current?.remove();
       layerRef.current = null;
       mapRef.current?.remove();
@@ -119,7 +133,15 @@ export function OsmPickerMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map) return;
+    if (!ready || !map || !mapFocus) return;
+    map.setView([mapFocus.point.lat, mapFocus.point.lng], Math.max(map.getZoom(), 15), {
+      animate: true,
+    });
+  }, [ready, mapFocus]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !pickingTarget) return;
     const point = pickingTarget === "destination" ? destination : pickup;
     if (point) map.setView([point.lat, point.lng], Math.max(map.getZoom(), 15), { animate: true });
     // لا نُعيد التوسيط عند كل تحديث للموقع، فقط عند تغيير المطلوب اختياره.
@@ -133,24 +155,47 @@ export function OsmPickerMap({
     if (!ready || !L || !map || !layer) return;
     layer.clearLayers();
     markers.forEach((marker) => {
-      L.circleMarker([marker.point.lat, marker.point.lng], {
-        radius: marker.kind === "driver" ? 9 : 7,
-        color: "#ffffff",
-        weight: 3,
+      const focused = mapFocus?.kind === "driver" ? mapFocus.id === marker.id : false;
+      const circle = L.circleMarker([marker.point.lat, marker.point.lng], {
+        radius: focused ? 12 : marker.kind === "driver" ? 9 : 7,
+        color: focused ? "#0E1729" : "#ffffff",
+        weight: focused ? 4 : 3,
         fillColor: MARKER_COLORS[marker.kind],
         fillOpacity: 1,
       })
-        .bindTooltip(marker.label, { direction: "top", offset: [0, -8] })
+        .bindTooltip(marker.sublabel ? `${marker.label} · ${marker.sublabel}` : marker.label, {
+          direction: "top",
+          offset: [0, -8],
+        })
         .addTo(layer);
+      if (marker.onClick) circle.on("click", marker.onClick);
     });
+  }, [markers, mapFocus, ready]);
+
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!ready || !L || !map) return;
+    focusRef.current?.remove();
+    focusRef.current = null;
+    if (mapFocus) {
+      focusRef.current = L.circle([mapFocus.point.lat, mapFocus.point.lng], {
+        radius: 140,
+        color: MARKER_COLORS[mapFocus.kind],
+        weight: 2,
+        fillColor: MARKER_COLORS[mapFocus.kind],
+        fillOpacity: 0.15,
+      }).addTo(map);
+    }
     routeRef.current?.remove();
+    routeRef.current = null;
     if (route) {
       routeRef.current = L.polyline(
         route.map((point) => [point.lat, point.lng] as [number, number]),
         { color: "#059669", weight: 4, dashArray: "12 10" },
       ).addTo(map);
     }
-  }, [markers, route, ready]);
+  }, [route, mapFocus, ready]);
 
   const zoomBy = (delta: number) => {
     const map = mapRef.current;
@@ -160,36 +205,78 @@ export function OsmPickerMap({
   const recenter = () => {
     const map = mapRef.current;
     if (!map) return;
-    const point = pickingTarget === "destination" ? destination : pickup;
-    map.setView(point ? [point.lat, point.lng] : [MAIN_MAP_CENTER.lat, MAIN_MAP_CENTER.lng], 15);
+    const point = mapFocus?.point ?? (pickingTarget === "destination" ? destination : pickup) ?? MAIN_MAP_CENTER;
+    map.setView([point.lat, point.lng], 15);
   };
 
   const locate = () => {
-    void getCurrentPosition().then((point) => {
-      const atUniversity =
-        Math.abs(point.lat - UNIVERSITY_LOCATION.lat) < 0.002 &&
-        Math.abs(point.lng - UNIVERSITY_LOCATION.lng) < 0.002;
-      const label = atUniversity ? `موقعي الحالي، ${UNIVERSITY_NAME}` : "موقعي الحالي عبر GPS";
-      if (pickingRef.current === "destination") setDestination(point, label);
-      else setPickup(point, label);
-      mapRef.current?.setView([point.lat, point.lng], 16);
-      toastRef.current("تم تحديد موقعك", label, "success");
-    });
+    void getCurrentPosition()
+      .then((point) => {
+        const atUniversity =
+          Math.abs(point.lat - UNIVERSITY_LOCATION.lat) < 0.002 &&
+          Math.abs(point.lng - UNIVERSITY_LOCATION.lng) < 0.002;
+        const label = atUniversity ? `موقعي الحالي، ${UNIVERSITY_NAME}` : "موقعي الحالي عبر GPS";
+        if (pickingRef.current === "destination") setDestinationRef.current(point, label);
+        else setPickupRef.current(point, label);
+        mapRef.current?.setView([point.lat, point.lng], 16);
+        toastRef.current("تم تحديد موقعك", label, "success");
+      })
+      .catch(() => pushToast("تعذّر تحديد الموقع", "تحقق من صلاحية الموقع في المتصفح.", "error"));
   };
+
+  const wazeHref =
+    pickup && destination
+      ? wazeDirectionsUrl(pickup, destination)
+      : wazeMapUrl(mapFocus?.point ?? pickup ?? destination ?? MAIN_MAP_CENTER, MAIN_MAP_ZOOM);
+  const googleHref =
+    pickup && destination
+      ? googleDirectionsUrl(pickup, destination)
+      : googleMapLink(mapFocus?.point ?? MAIN_MAP_CENTER);
 
   return (
     <div className="absolute inset-0 bg-[#EDF2F7]">
       <div ref={containerRef} className="absolute inset-0 z-0" />
       {!ready && !error && (
-        <div className="absolute inset-0 z-10 grid place-items-center text-sm text-slate-600">
+        <div className="absolute inset-0 z-10 grid place-items-center text-sm text-ink-muted">
           جارٍ تحميل الخريطة...
         </div>
       )}
       {error && (
         <div className="surface-card absolute inset-x-4 top-4 z-30 p-4 text-sm text-rose-700">{error}</div>
       )}
+      <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
+        <a
+          href={wazeHref}
+          target="_blank"
+          rel="noreferrer"
+          className="surface-card flex items-center gap-2 px-3 py-2 text-xs font-medium text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        >
+          الاتجاهات في Waze
+          <ExternalLink size={14} />
+        </a>
+        <a
+          href={googleHref}
+          target="_blank"
+          rel="noreferrer"
+          className="surface-card hidden items-center gap-2 px-3 py-2 text-xs font-medium text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:flex"
+        >
+          Google Maps
+          <ExternalLink size={14} />
+        </a>
+        {mapFocus && (
+          <button
+            type="button"
+            onClick={clearMapFocus}
+            aria-label="العودة إلى الخريطة الرئيسية"
+            title="العودة إلى الخريطة الرئيسية"
+            className="surface-card grid h-9 w-9 place-items-center text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:h-10 md:w-10"
+          >
+            <Crosshair size={17} />
+          </button>
+        )}
+      </div>
       {pickingTarget && !error && (
-        <div className="absolute right-4 top-4 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
+        <div className="absolute right-4 top-16 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
           انقر على الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}
           <span className="caption-5 mt-1 block text-slate-300">خريطة OpenStreetMap · بحث Photon · مجاني بلا مفتاح</span>
         </div>

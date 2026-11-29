@@ -5,7 +5,7 @@ Pickup and dropoff rows with location dot connectors,ride request,must,yes,no,Us
 Time chip and rider chip below the route rows,ride request,must,yes,no,Arabic labels لنفسك and الآن
 Full width dark primary search button,ride request,must,yes,no,Navy in Lamha instead of Uber black
 Location suggestion menu with set on map option,location,must,yes,no,Photon search and OSM picker
-Pickup and destination focus buttons on the map,map,must,yes,no,Existing Google embed recenter behavior
+Pickup and destination focus buttons on the map,map,must,yes,no,OSM map recenter with focus circle and Waze directions link
 Two step booking review and confirmation,booking,must,yes,no,Already present in Lamha
 Role locked student and driver panels,roles,must,yes,no,No cross role navigation
 Separate supervisor gate with no main app link,admin,must,yes,no,Existing unlinked route
