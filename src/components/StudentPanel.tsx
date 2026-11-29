@@ -14,9 +14,11 @@ import {
   MessageCircle,
   Navigation,
   Route,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Star,
+  UserRound,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -167,94 +169,108 @@ function RoutePicker() {
   const tripDistance = pickup && destination ? distanceMeters(pickup, destination) : 0;
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-100 text-sky-700">
-            <Navigation size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <span className="caption-5 block text-slate-500">موقعك الحالي (نقطة الانطلاق)</span>
-            <input
-              ref={pickupRef}
-              value={pickupLabel}
-              readOnly={!googleEnabled}
-              onChange={(event) => setPickupLabel(event.target.value)}
-              className="w-full truncate bg-transparent text-sm font-medium text-navy-900 outline-none"
-              aria-label="موقع الانطلاق"
-              placeholder="ابحث عن موقعك أو حدّده بالخريطة"
-            />
-          </div>
-          <button
-            onClick={() => focusOnMap("pickup")}
-            disabled={!pickup}
-            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white hover:text-emerald-700 disabled:opacity-40"
-            title="إظهار نقطة الانطلاق على خريطة Google"
-            aria-label="إظهار نقطة الانطلاق على خريطة Google"
-          >
-            <Crosshair size={16} />
-          </button>
-          <button
-            onClick={() => setPickingTarget(pickingTarget === "pickup" ? null : "pickup")}
-            className={cn(
-              "rounded-lg p-2 transition-colors hover:bg-white",
-              pickingTarget === "pickup" ? "bg-emerald-100 text-emerald-700" : "text-slate-500",
-            )}
-            title="اختيار الموقع من الخريطة"
-            aria-label="اختيار موقع الانطلاق من الخريطة"
-          >
-            <MapPin size={17} />
-          </button>
-          <button
-            onClick={useMyLocation}
-            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white hover:text-emerald-700"
-            title="استخدام GPS"
-            aria-label="استخدام موقع GPS الحالي"
-          >
-            <LocateIcon />
-          </button>
+    <section className="request-card" aria-labelledby="ride-request-title">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <p className="caption-2 text-emerald-700">احجز رحلتك الجامعية</p>
+          <h2 id="ride-request-title" className="title-2 mt-1 text-ink">إلى أين تريد الذهاب؟</h2>
         </div>
+        <Badge tone="neutral" className="shrink-0">جامعة بيرزيت</Badge>
+      </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
-            <MapPin size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <span className="caption-5 block text-slate-500">المكان المطلوب الوصول إليه</span>
-            <input
-              ref={destinationRef}
-              value={destinationLabel}
-              readOnly={!googleEnabled}
-              onChange={(event) => setDestinationLabel(event.target.value)}
-              className="w-full truncate bg-transparent text-sm font-medium text-navy-900 outline-none"
-              aria-label="الوجهة القادمة"
-              placeholder="ابحث عن وجهتك أو حدّدها بالخريطة"
-            />
+      <div className="relative">
+        <span className="absolute right-[15px] top-10 h-8 w-px bg-line" aria-hidden="true" />
+        <div className="space-y-2">
+          <div className="field-row">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-50">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="caption-5 block text-ink-muted">نقطة الانطلاق</span>
+              <input
+                ref={pickupRef}
+                value={pickupLabel}
+                readOnly={!googleEnabled}
+                onChange={(event) => setPickupLabel(event.target.value)}
+                className="w-full truncate bg-transparent text-sm font-medium text-ink outline-none"
+                aria-label="موقع الانطلاق"
+                placeholder="ابحث عن موقعك أو حدّده بالخريطة"
+              />
+            </div>
+            <button
+              onClick={() => focusOnMap("pickup")}
+              disabled={!pickup}
+              className="icon-button disabled:opacity-40"
+              title="إظهار نقطة الانطلاق على خريطة Google"
+              aria-label="إظهار نقطة الانطلاق على خريطة Google"
+            >
+              <Crosshair size={16} />
+            </button>
+            <button
+              data-active={pickingTarget === "pickup"}
+              onClick={() => setPickingTarget(pickingTarget === "pickup" ? null : "pickup")}
+              className="icon-button"
+              title="اختيار الموقع من الخريطة"
+              aria-label="اختيار موقع الانطلاق من الخريطة"
+            >
+              <MapPin size={17} />
+            </button>
+            <button
+              onClick={useMyLocation}
+              className="icon-button"
+              title="استخدام GPS"
+              aria-label="استخدام موقع GPS الحالي"
+            >
+              <LocateIcon />
+            </button>
           </div>
-          <button
-            onClick={() => focusOnMap("destination")}
-            disabled={!destination}
-            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white hover:text-emerald-700 disabled:opacity-40"
-            title="إظهار الوجهة على خريطة Google"
-            aria-label="إظهار الوجهة على خريطة Google"
-          >
-            <Crosshair size={16} />
-          </button>
-          <button
-            onClick={() => setPickingTarget(pickingTarget === "destination" ? null : "destination")}
-            className={cn(
-              "rounded-lg p-2 transition-colors hover:bg-white",
-              pickingTarget === "destination" ? "bg-emerald-100 text-emerald-700" : "text-slate-500",
-            )}
-            title="اختيار الوجهة من الخريطة"
-            aria-label="اختيار الوجهة من الخريطة"
-          >
-            <MapPin size={17} />
-          </button>
+
+          <div className="field-row">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-50">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="caption-5 block text-ink-muted">الوجهة</span>
+              <input
+                ref={destinationRef}
+                value={destinationLabel}
+                readOnly={!googleEnabled}
+                onChange={(event) => setDestinationLabel(event.target.value)}
+                className="w-full truncate bg-transparent text-sm font-medium text-ink outline-none"
+                aria-label="الوجهة القادمة"
+                placeholder="ابحث عن وجهتك أو حدّدها بالخريطة"
+              />
+            </div>
+            <button
+              onClick={() => focusOnMap("destination")}
+              disabled={!destination}
+              className="icon-button disabled:opacity-40"
+              title="إظهار الوجهة على خريطة Google"
+              aria-label="إظهار الوجهة على خريطة Google"
+            >
+              <Crosshair size={16} />
+            </button>
+            <button
+              data-active={pickingTarget === "destination"}
+              onClick={() => setPickingTarget(pickingTarget === "destination" ? null : "destination")}
+              className="icon-button"
+              title="اختيار الوجهة من الخريطة"
+              aria-label="اختيار الوجهة من الخريطة"
+            >
+              <MapPin size={17} />
+            </button>
+          </div>
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
-        <div className="flex shrink-0 rounded-lg bg-slate-100 p-0.5" role="group" aria-label="تطبيق الاختيار السريع على">
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="chip"><Clock3 size={14} /> الآن</span>
+        <span className="chip"><UserRound size={14} /> لنفسك</span>
+        <span className="chip">جامعة بيرزيت · فلسطين</span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+        <div className="flex shrink-0 rounded-full bg-soft p-0.5" role="group" aria-label="تطبيق الاختيار السريع على">
           {(["pickup", "destination"] as const).map((target) => (
             <button
               key={target}
@@ -262,8 +278,8 @@ function RoutePicker() {
               onClick={() => setQuickTarget(target)}
               aria-pressed={quickTarget === target}
               className={cn(
-                "rounded-md px-2 py-1 text-xs font-medium transition-colors",
-                quickTarget === target ? "bg-white text-navy-900 shadow-sm" : "text-slate-500",
+                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                quickTarget === target ? "bg-navy-900 text-on-accent" : "text-ink-muted hover:text-ink",
               )}
             >
               {target === "pickup" ? "الانطلاق" : "الوجهة"}
@@ -276,36 +292,39 @@ function RoutePicker() {
               key={item.label}
               type="button"
               onClick={() => applyQuick(item)}
-              className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+              className="chip shrink-0 whitespace-nowrap"
             >
               {item.label}
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-        <Navigation size={15} className="shrink-0 text-slate-400" />
+
+      <div className="field-row mt-3">
+        <Search size={16} className="shrink-0 text-ink-muted" />
         <input
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           aria-label="بحث عن مكان أو عنوان"
           placeholder={`ابحث عن ${quickTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"} بالاسم (بدون مفتاح)`}
-          className="min-w-0 flex-1 bg-transparent text-sm text-navy-900 outline-none placeholder:text-slate-400"
+          className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
         />
-        {searching && <LoaderCircle size={16} className="animate-spin text-emerald-600" />}
+        {searching && <LoaderCircle size={16} className="animate-spin text-emerald-700" />}
       </div>
       {searchResults.length > 0 && (
-        <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="surface-card mt-1 max-h-40 overflow-y-auto p-1 shadow-pop" role="listbox" aria-label="نتائج البحث عن المواقع">
           {searchResults.map((item, index) => (
             <button
               key={`${item.label}-${index}`}
               type="button"
+              role="option"
+              aria-selected={false}
               onClick={() => applySearchResult(item)}
-              className="flex w-full items-start gap-2 border-b border-slate-100 px-3 py-2 text-right text-sm text-navy-800 last:border-0 hover:bg-emerald-50"
+              className="flex w-full items-start gap-2 rounded-lg border-b border-line px-3 py-2 text-right text-sm text-ink last:border-0 hover:bg-soft"
             >
-              <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <MapPin size={15} className="mt-0.5 shrink-0 text-emerald-700" />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <span dir="ltr" className="caption-5 shrink-0 text-slate-400">
+              <span dir="ltr" className="caption-5 shrink-0 text-ink-muted">
                 {item.point.lat.toFixed(4)}, {item.point.lng.toFixed(4)}
               </span>
             </button>
@@ -313,17 +332,24 @@ function RoutePicker() {
         </div>
       )}
       {searchQuery.trim().length >= 2 && !searching && searchResults.length === 0 && (
-        <p className="caption-2 mt-1 text-slate-500">لا توجد نتائج مطابقة. جرّب اسماً أقصر أو استخدم الخريطة.</p>
+        <p className="caption-2 mt-1 text-ink-muted">لا توجد نتائج مطابقة. جرّب اسماً أقصر أو استخدم الخريطة.</p>
       )}
       {!pickup || !destination ? (
-        <p className="caption-2 mt-2 text-amber-700">حدّد موقعك والوجهة لعرض السائقين القريبين.</p>
+        <p className="caption-2 mt-2 text-amber-800">حدّد موقعك والوجهة لعرض السائقين القريبين.</p>
       ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
           <Badge tone="info"><Route size={13} /> المسافة المقدّرة: {formatDistance(tripDistance)}</Badge>
           <Badge tone="success"><Wallet size={13} /> الأجرة التقديرية: {formatFare(fareFromMeters(tripDistance))}</Badge>
         </div>
       )}
-    </div>
+      <button
+        type="button"
+        className="btn-primary mt-4"
+        onClick={() => document.getElementById("nearby-drivers")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      >
+        <Search size={17} /> ابحث عن سائق قريب
+      </button>
+    </section>
   );
 }
 
@@ -350,14 +376,14 @@ function DriverCard({
   return (
     <article
       className={cn(
-        "group rounded-2xl border bg-white p-3 transition-[transform,border-color,box-shadow] duration-500 ease-lamha hover:-translate-y-0.5 hover:shadow-lg",
-        selected ? "border-emerald-500 shadow-md" : "border-slate-100",
+        "surface-card group p-4 transition-[transform,border-color,box-shadow] duration-500 ease-lamha hover:-translate-y-0.5 hover:shadow-pop",
+        selected && "border-navy-900 ring-1 ring-navy-900/10",
       )}
     >
       <div className="flex gap-3">
         <Link
           href={`/driver/${driver.id}`}
-          className="h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+          className="h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-soft"
           aria-label={`ملف ${driver.name}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -366,10 +392,10 @@ function DriverCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <Link href={`/driver/${driver.id}`} className="title-2 block truncate text-navy-900 hover:text-emerald-700">
+              <Link href={`/driver/${driver.id}`} className="title-2 block truncate text-ink hover:text-emerald-700">
                 {driver.name}
               </Link>
-              <p className="caption-2 truncate text-slate-500">{driver.vehicleModel}</p>
+              <p className="caption-2 truncate text-ink-muted">{driver.vehicleModel}</p>
             </div>
             <Badge tone="success" className="shrink-0">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> متصل
@@ -377,11 +403,11 @@ function DriverCard({
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <Stars value={driver.ratingAverage} count={driver.ratingCount} size={14} />
-            <span className="caption-2 inline-flex items-center gap-1 text-slate-600">
+            <span className="caption-2 inline-flex items-center gap-1 text-ink-muted">
               <MapPin size={13} /> {formatDistance(distance)}
             </span>
           </div>
-          <p className="caption-2 mt-2 text-navy-800">{remainingSeatsPhrase(driver.availableSeats, driver.totalSeats)}</p>
+          <p className="caption-2 mt-2 text-ink">{remainingSeatsPhrase(driver.availableSeats, driver.totalSeats)}</p>
           <button
             type="button"
             onClick={() => focusDriverOnMap(driver.id)}
@@ -397,7 +423,7 @@ function DriverCard({
           </button>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+      <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
         <Button
           size="sm"
           className="flex-1"
@@ -473,26 +499,26 @@ function BookingModal({
               <span
                 className={cn(
                   "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold",
-                  active || done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500",
+                  active || done ? "bg-navy-900 text-on-accent" : "bg-soft text-ink-muted",
                 )}
               >
                 {done ? <Check size={14} /> : index + 1}
               </span>
-              <span className={cn("caption-2 hidden sm:inline", active ? "font-semibold text-navy-900" : "text-slate-500")}>
+              <span className={cn("caption-2 hidden sm:inline", active ? "font-semibold text-ink" : "text-ink-muted")}>
                 {label}
               </span>
-              {index === 0 && <span className="h-0.5 flex-1 rounded-full bg-slate-200" />}
+              {index === 0 && <span className="h-0.5 flex-1 rounded-full bg-line" />}
             </div>
           );
         })}
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 p-3">
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-soft p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={driver.vehiclePhoto} alt="" className="h-16 w-20 rounded-xl object-cover" />
         <div className="min-w-0 flex-1">
-          <p className="title-2 text-navy-900">{driver.name}</p>
-          <p className="caption-2 mt-0.5 text-slate-500">{driver.vehicleModel} · {driver.plate}</p>
+          <p className="title-2 text-ink">{driver.name}</p>
+          <p className="caption-2 mt-0.5 text-ink-muted">{driver.vehicleModel} · {driver.plate}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <Stars value={driver.ratingAverage} count={driver.ratingCount} size={13} />
             <button
@@ -514,21 +540,21 @@ function BookingModal({
 
       {step === "details" ? (
         <>
-          <div className="mb-5 grid gap-2 rounded-2xl border border-slate-100 p-3">
-            <p className="caption-2 flex items-center gap-2 text-slate-600">
+          <div className="mb-5 grid gap-2 rounded-2xl border border-line p-3">
+            <p className="caption-2 flex items-center gap-2 text-ink-muted">
               <Navigation size={15} className="text-sky-600" /> {pickupLabel}
             </p>
-            <p className="caption-2 flex items-center gap-2 text-slate-600">
+            <p className="caption-2 flex items-center gap-2 text-ink-muted">
               <MapPin size={15} className="text-amber-600" /> {destinationLabel}
             </p>
-            <div className="mt-1 flex flex-wrap gap-2 border-t border-slate-100 pt-2">
+            <div className="mt-1 flex flex-wrap gap-2 border-t border-line pt-2">
               <Badge tone="info"><Route size={13} /> {formatDistance(tripDistance)}</Badge>
               <Badge tone="success"><Wallet size={13} /> {formatFare(fareFromMeters(tripDistance))}</Badge>
               <Badge tone="neutral"><Clock3 size={13} /> وصول خلال ≈ {etaMinutes} دقيقة</Badge>
             </div>
           </div>
 
-          <p className="caption-1 mb-3 text-navy-800">شروط الرحلة</p>
+          <p className="caption-1 mb-3 text-ink">شروط الرحلة</p>
           <div className="mb-5 grid grid-cols-2 gap-2">
             {CONDITION_OPTIONS.map((option) => {
               const active = conditions.includes(option.key);
@@ -540,13 +566,13 @@ function BookingModal({
                   aria-pressed={active}
                   className={cn(
                     "flex items-center justify-between rounded-xl border p-3 text-right text-sm transition-[border-color,background-color,transform] duration-300 ease-lamha active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500",
-                    active ? "border-emerald-500 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300",
+                    active ? "border-navy-900 bg-navy-900 text-on-accent" : "border-line bg-white text-ink hover:border-line-input",
                   )}
                 >
                   <span>
                     <span className="ml-1">{option.icon}</span> {option.label}
                   </span>
-                  {active && <Check size={16} className="text-emerald-600" />}
+                  {active && <Check size={16} />}
                 </button>
               );
             })}
@@ -560,7 +586,7 @@ function BookingModal({
               placeholder="اكتب أي تفصيل تريد إيصاله إلى السائق"
             />
           </Field>
-          {error && <p className="caption-2 mt-2 text-rose-600">{error}</p>}
+          {error && <p className="caption-2 mt-2 text-rose-700">{error}</p>}
 
           <div className="mt-6 flex gap-2">
             <Button
@@ -583,27 +609,27 @@ function BookingModal({
         <>
           <div className="mb-4 grid gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:grid-cols-2">
             <div>
-              <p className="caption-2 text-slate-500">من</p>
-              <p className="body-6 mt-1 font-medium text-navy-900">{pickupLabel}</p>
+              <p className="caption-2 text-ink-muted">من</p>
+              <p className="body-6 mt-1 font-medium text-ink">{pickupLabel}</p>
             </div>
             <div>
-              <p className="caption-2 text-slate-500">إلى</p>
-              <p className="body-6 mt-1 font-medium text-navy-900">{destinationLabel}</p>
+              <p className="caption-2 text-ink-muted">إلى</p>
+              <p className="body-6 mt-1 font-medium text-ink">{destinationLabel}</p>
             </div>
             <div>
-              <p className="caption-2 text-slate-500">المسافة والوقت</p>
-              <p className="body-6 mt-1 text-navy-900">{formatDistance(tripDistance)} · ≈ {etaMinutes} دقيقة</p>
+              <p className="caption-2 text-ink-muted">المسافة والوقت</p>
+              <p className="body-6 mt-1 text-ink">{formatDistance(tripDistance)} · ≈ {etaMinutes} دقيقة</p>
             </div>
             <div>
-              <p className="caption-2 text-slate-500">الأجرة المتوقعة</p>
+              <p className="caption-2 text-ink-muted">الأجرة المتوقعة</p>
               <p className="heading-6 mt-1 text-emerald-800">{formatFare(fareFromMeters(tripDistance))}</p>
             </div>
           </div>
 
-          <div className="mb-4 rounded-2xl border border-slate-100 p-4">
-            <p className="caption-1 mb-2 text-navy-800">الشروط والملاحظة</p>
+          <div className="mb-4 rounded-2xl border border-line p-4">
+            <p className="caption-1 mb-2 text-ink">الشروط والملاحظة</p>
             {conditions.length === 0 && !note ? (
-              <p className="caption-2 text-slate-500">لا توجد شروط إضافية.</p>
+              <p className="caption-2 text-ink-muted">لا توجد شروط إضافية.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {conditions.map((key) => (
@@ -620,7 +646,7 @@ function BookingModal({
               سيُرسل الطلب إلى السائق بانتظار موافقته. يمكنك متابعة الحالة ومراسلته من داخل المنصة فقط.
             </p>
           </div>
-          {error && <p className="caption-2 mb-2 text-rose-600">{error}</p>}
+          {error && <p className="caption-2 mb-2 text-rose-700">{error}</p>}
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button className="flex-1" onClick={confirmBooking}>
@@ -649,38 +675,38 @@ function BookingDetailsModal({ booking, onClose }: { booking: Booking; onClose: 
   return (
     <Modal open onClose={onClose} title="تفاصيل الرحلة كاملة" wide>
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-soft p-4">
           <div>
-            <p className="caption-2 text-slate-500">السائق</p>
-            <p className="title-2 mt-1 text-navy-900">{driver?.name ?? "سائق"}</p>
-            <p className="caption-2 mt-1 text-slate-500">{driver?.vehicleModel} · {driver?.plate}</p>
+            <p className="caption-2 text-ink-muted">السائق</p>
+            <p className="title-2 mt-1 text-ink">{driver?.name ?? "سائق"}</p>
+            <p className="caption-2 mt-1 text-ink-muted">{driver?.vehicleModel} · {driver?.plate}</p>
           </div>
           <Badge tone={booking.status === "accepted" ? "success" : booking.status === "pending_approval" ? "warning" : "neutral"}>
             {statusLabels[booking.status]}
           </Badge>
         </div>
 
-        <div className="grid gap-2 rounded-2xl border border-slate-100 p-4 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-2xl border border-line p-4 sm:grid-cols-2">
           <div>
-            <p className="caption-2 text-slate-500">من</p>
-            <p className="body-6 mt-1 text-navy-900">{booking.pickupLabel}</p>
+            <p className="caption-2 text-ink-muted">من</p>
+            <p className="body-6 mt-1 text-ink">{booking.pickupLabel}</p>
           </div>
           <div>
-            <p className="caption-2 text-slate-500">إلى</p>
-            <p className="body-6 mt-1 text-navy-900">{booking.destinationLabel}</p>
+            <p className="caption-2 text-ink-muted">إلى</p>
+            <p className="body-6 mt-1 text-ink">{booking.destinationLabel}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl bg-sky-50 p-4 text-center">
             <Route size={20} className="mx-auto text-sky-700" />
-            <p className="heading-6 mt-2 text-navy-900">{formatDistance(booking.distanceMeters)}</p>
-            <p className="caption-2 mt-1 text-slate-600">المسافة المقطوعة</p>
+            <p className="heading-6 mt-2 text-ink">{formatDistance(booking.distanceMeters)}</p>
+            <p className="caption-2 mt-1 text-ink-muted">المسافة المقطوعة</p>
           </div>
           <div className="rounded-2xl bg-emerald-50 p-4 text-center">
             <Wallet size={20} className="mx-auto text-emerald-700" />
-            <p className="heading-6 mt-2 text-navy-900">{formatFare(booking.fare)}</p>
-            <p className="caption-2 mt-1 text-slate-600">سعر الرحلة</p>
+            <p className="heading-6 mt-2 text-ink">{formatFare(booking.fare)}</p>
+            <p className="caption-2 mt-1 text-ink-muted">سعر الرحلة</p>
           </div>
         </div>
 
@@ -696,21 +722,21 @@ function BookingDetailsModal({ booking, onClose }: { booking: Booking; onClose: 
           </div>
         )}
 
-        <p className="caption-2 text-slate-500">وقت إنشاء الطلب: {new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(booking.createdAt)}</p>
+        <p className="caption-2 text-ink-muted">وقت إنشاء الطلب: {new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(booking.createdAt)}</p>
 
         <div className="flex flex-wrap gap-2 pt-2">
           <a
             href={googleDirectionsUrl(booking.pickup, booking.destination)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white hover:bg-navy-800"
+            className="btn-primary"
           >
             <ExternalLink size={16} /> فتح المسار في Google Maps
           </a>
           <Link
             href="/messages"
             onClick={() => openConversation(booking.id)}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-navy-800 hover:border-emerald-400 hover:bg-emerald-50"
+            className="btn-pill h-11"
           >
             <MessageCircle size={16} /> مراسلة السائق
           </Link>
@@ -728,7 +754,7 @@ function RatingModal({ booking, onClose }: { booking: Booking; onClose: () => vo
 
   return (
     <Modal open onClose={onClose} title="قيّم رحلتك">
-      <p className="body-4 mb-5 text-slate-600">كيف كانت رحلتك مع {driver?.name ?? "السائق"}؟</p>
+      <p className="body-4 mb-5 text-ink-muted">كيف كانت رحلتك مع {driver?.name ?? "السائق"}؟</p>
       <div className="mb-5 flex items-center justify-center gap-2" dir="ltr">
         {Array.from({ length: 5 }).map((_, index) => (
           <button
@@ -785,11 +811,11 @@ function BookingStatusCard({
   }[booking.status];
 
   return (
-    <article className="rounded-2xl border border-slate-100 bg-white p-3">
+    <article className="surface-card p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="title-3 text-navy-900">{driver?.name ?? "سائق"}</p>
-          <p className="caption-2 mt-1 text-slate-500"><RelativeTime timestamp={booking.createdAt} /></p>
+          <p className="title-3 text-ink">{driver?.name ?? "سائق"}</p>
+          <p className="caption-2 mt-1 text-ink-muted"><RelativeTime timestamp={booking.createdAt} /></p>
         </div>
         <Badge tone={config.tone}>
           {config.icon} {config.label}
@@ -816,7 +842,7 @@ function BookingStatusCard({
         <Link
           href="/messages"
           onClick={() => openConversation(booking.id)}
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-medium text-navy-800 transition-colors hover:border-emerald-400 hover:bg-emerald-50"
+          className="btn-pill h-9 text-sm"
         >
           <MessageCircle size={15} /> الرسائل
         </Link>
@@ -874,17 +900,17 @@ export function StudentPanel() {
   const selectedDriver = drivers.find((driver) => driver.id === selectedDriverId);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:p-6">
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-canvas p-4 md:p-6">
       <header>
         <p className="caption-2 text-emerald-700">مرحباً {session?.name ?? "بك"}</p>
-        <h1 className="mt-1 text-xl font-semibold leading-7 text-navy-900 md:text-2xl md:leading-8">حدد مكانك ووجهتك، ثم اختر أقرب سائق</h1>
-        <p className="body-6 mt-1 text-slate-500">
-          رقمك الجامعي: <span dir="ltr" className="font-semibold text-navy-900">{session?.studentNumber ?? "-----"}</span>
+        <h1 className="heading-5 mt-1 text-ink">حدد مكانك ووجهتك، ثم اختر أقرب سائق</h1>
+        <p className="body-6 mt-1 text-ink-muted">
+          رقمك الجامعي: <span dir="ltr" className="font-semibold text-ink">{session?.studentNumber ?? "-----"}</span>
           {' · '}السائقون المتصلون والمتاحون فقط، مرتّبون حسب المسافة.
         </p>
       </header>
 
-      <div role="alert" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+      <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
         <ShieldAlert size={19} className="mt-0.5 shrink-0 text-amber-600" />
         <p className="caption-2 leading-relaxed">
           <strong className="font-bold">حافظ على حقوقك:</strong> لا تتواصل مع السائق خارج المنصة ولا تشاركه رقم جوالك مباشرة.
@@ -910,12 +936,12 @@ export function StudentPanel() {
         </section>
       )}
 
-      <section className="flex-1">
+      <section id="nearby-drivers" className="flex-1 scroll-mt-4">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <SectionTitle title={`السائقون القريبون (${nearby.length})`} />
+          <SectionTitle title={`السائقون القريبون (${nearby.length})`} subtitle="اختر السائق ثم راجع تفاصيل الرحلة قبل التأكيد." />
           <button
             onClick={() => setSort(sort === "distance" ? "rating" : "distance")}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-navy-800 transition-colors hover:border-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="chip whitespace-nowrap"
           >
             <ArrowUpDown size={15} /> {sort === "distance" ? "الأقرب أولاً" : "الأعلى تقييماً"}
           </button>

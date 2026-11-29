@@ -186,10 +186,10 @@ export function OsmPickerMap({
         </div>
       )}
       {error && (
-        <div className="absolute inset-x-4 top-4 z-30 rounded-xl bg-white p-4 text-sm text-rose-700 shadow-md">{error}</div>
+        <div className="surface-card absolute inset-x-4 top-4 z-30 p-4 text-sm text-rose-700">{error}</div>
       )}
       {pickingTarget && !error && (
-        <div className="absolute right-4 top-4 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-white shadow-lg">
+        <div className="absolute right-4 top-4 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
           انقر على الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}
           <span className="caption-5 mt-1 block text-slate-300">خريطة OpenStreetMap · بحث Photon · مجاني بلا مفتاح</span>
         </div>

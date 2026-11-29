@@ -18,26 +18,25 @@ export function MapControls({
   onExpand: () => void;
   expanded: boolean;
 }) {
-  const controlClass =
-    "grid h-9 w-9 place-items-center bg-white text-navy-800 shadow-sm transition-[transform,background-color] duration-300 ease-lamha hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:h-10 md:w-10";
+  const controlClass = "icon-button md:h-10 md:w-10";
   return (
     <div className="absolute left-4 top-4 z-30 flex flex-col gap-2">
-      <div className="overflow-hidden rounded-xl">
+      <div className="surface-card overflow-hidden">
         <button className={controlClass} onClick={onZoomIn} aria-label="تكبير الخريطة">
           <Plus size={18} />
         </button>
-        <div className="h-px bg-slate-200" />
+        <div className="h-px bg-line" />
         <button className={controlClass} onClick={onZoomOut} aria-label="تصغير الخريطة">
           <Minus size={18} />
         </button>
       </div>
-      <button className={cn(controlClass, "rounded-xl")} onClick={onRecenter} aria-label="إعادة توسيط الخريطة">
+      <button className={cn(controlClass, "surface-card")} onClick={onRecenter} aria-label="إعادة توسيط الخريطة">
         <Crosshair size={18} />
       </button>
-      <button className={cn(controlClass, "rounded-xl")} onClick={onLocate} aria-label="تحديد موقعي عبر GPS">
+      <button className={cn(controlClass, "surface-card")} onClick={onLocate} aria-label="تحديد موقعي عبر GPS">
         <LocateFixed size={18} />
       </button>
-      <button className={cn(controlClass, "rounded-xl")} onClick={onExpand} aria-label={expanded ? "العودة للعرض المقسّم" : "توسيع الخريطة"}>
+      <button className={cn(controlClass, "surface-card")} onClick={onExpand} aria-label={expanded ? "العودة للعرض المقسّم" : "توسيع الخريطة"}>
         <Maximize2 size={18} />
       </button>
     </div>

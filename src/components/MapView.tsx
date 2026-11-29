@@ -150,7 +150,7 @@ function GoogleEmbedMap() {
           href={GOOGLE_MAPS_MAIN_LINK}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-medium text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="surface-card flex items-center gap-2 px-3 py-2 text-xs font-medium text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         >
           فتح في خرائط Google
           <ExternalLink size={14} />
@@ -161,7 +161,7 @@ function GoogleEmbedMap() {
             onClick={clearMapFocus}
             aria-label="العودة إلى الخريطة الرئيسية"
             title="العودة إلى الخريطة الرئيسية"
-            className="grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:h-10 md:w-10"
+            className="surface-card grid h-9 w-9 place-items-center text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:h-10 md:w-10"
           >
             <Crosshair size={17} />
           </button>
@@ -170,7 +170,7 @@ function GoogleEmbedMap() {
           type="button"
           onClick={() => setMapExpanded(!mapExpanded)}
           aria-label={mapExpanded ? "العودة للعرض المقسّم" : "توسيع الخريطة"}
-          className="grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-navy-800 shadow-md backdrop-blur transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 md:h-10 md:w-10"
+          className="surface-card grid h-9 w-9 place-items-center text-ink backdrop-blur transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:h-10 md:w-10"
         >
           <Maximize2 size={18} />
         </button>
@@ -311,7 +311,7 @@ function GoogleMapView({ markers, route }: { markers: MapMarker[]; route: [GeoPo
     <div className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" />
       {error && (
-        <div className="absolute inset-x-4 top-4 rounded-xl bg-white p-4 text-sm text-rose-700 shadow-md">{error}</div>
+        <div className="surface-card absolute inset-x-4 top-4 p-4 text-sm text-rose-700">{error}</div>
       )}
       {pickingTarget && (
         <div className="absolute right-4 top-4 z-20 rounded-xl bg-navy-900 px-4 py-3 text-sm text-white shadow-lg">

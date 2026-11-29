@@ -2,11 +2,24 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Cairo", "Tajawal", system-ui, sans-serif;
+  --font-sans: "Cairo", system-ui, -apple-system, sans-serif;
+
   --color-navy-950: #070b14;
   --color-navy-900: #0e1729;
   --color-navy-800: #1b2941;
   --color-navy-700: #2c3c56;
+
+  /* أدوار التصميم الموحّدة: رمادي فاتح خلف البطاقات، وحبر داكن للأزرار. */
+  --color-canvas: #ececec;
+  --color-soft: #f6f6f6;
+  --color-line: #d9d9d9;
+  --color-line-input: #767676;
+  --color-ink: #111111;
+  --color-ink-muted: #555555;
+  --color-on-accent: #fcfcfc;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .10);
+  --shadow-pop: 0 12px 32px rgba(16, 24, 40, .16);
 }
 
 :root {
@@ -22,8 +35,8 @@ body {
 
 body {
   font-family: var(--font-sans);
-  background: #f6f8fb;
-  color: var(--color-navy-900);
+  background: var(--color-canvas);
+  color: var(--color-ink);
   text-wrap: pretty;
 }
 
@@ -78,6 +91,115 @@ select {
   }
   .caption-5 {
     @apply text-xs font-normal leading-4;
+  }
+
+  /* البطاقة البيضاء المرتفعة فوق الخلفية الرمادية، وهي أساس كل الشاشات. */
+  .surface-card {
+    @apply rounded-2xl border border-line bg-white shadow-card;
+  }
+
+  .request-card {
+    @apply rounded-2xl bg-white p-4 shadow-card md:p-6;
+  }
+
+  .sheet-card {
+    @apply rounded-t-3xl bg-white shadow-pop;
+  }
+
+  .field-row {
+    @apply flex min-h-11 w-full items-center gap-3 rounded-lg bg-soft px-3 text-right;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .field-row:focus-within {
+    @apply ring-2 ring-navy-900/10;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-soft px-3 py-2 text-xs font-medium text-ink;
+    transition: background-color 300ms, transform 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .chip:hover {
+    @apply bg-line/60;
+  }
+
+  .chip:active {
+    transform: scale(.98);
+  }
+
+  .chip[aria-pressed="true"],
+  .chip[data-active="true"] {
+    @apply bg-navy-900 text-on-accent;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-navy-900 px-4 text-base font-semibold text-on-accent;
+    transition: background-color 300ms, transform 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-primary:hover {
+    @apply bg-navy-800;
+  }
+
+  .btn-primary:active {
+    transform: scale(.98);
+  }
+
+  .btn-primary:focus-visible,
+  .chip:focus-visible,
+  .field-row:focus-within {
+    @apply outline-none ring-2 ring-emerald-600 ring-offset-2;
+  }
+
+  .btn-pill {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-full bg-soft px-4 text-sm font-medium text-ink;
+    transition: background-color 300ms, transform 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-pill:hover {
+    @apply bg-line/70;
+  }
+
+  .btn-pill:active {
+    transform: scale(.98);
+  }
+
+  .icon-button {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-muted;
+    transition: background-color 300ms, color 300ms, transform 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .icon-button:hover {
+    @apply bg-soft text-ink;
+  }
+
+  .icon-button:active {
+    transform: scale(.95);
+  }
+
+  .icon-button:focus-visible {
+    @apply outline-none ring-2 ring-emerald-600 ring-offset-2;
+  }
+
+  .icon-button[data-active="true"] {
+    @apply bg-navy-900 text-on-accent;
+  }
+
+  .nav-shell {
+    @apply z-40 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-white/95 px-3 backdrop-blur md:h-[60px] md:px-6;
+  }
+
+  .bubble-own {
+    @apply max-w-[82%] rounded-2xl rounded-bl-sm bg-navy-900 px-3 py-2 text-sm text-on-accent;
+  }
+
+  .bubble-other {
+    @apply max-w-[82%] rounded-2xl rounded-br-sm bg-soft px-3 py-2 text-sm text-ink;
   }
 }
 

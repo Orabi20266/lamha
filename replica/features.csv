@@ -1,0 +1,24 @@
+feature,area,priority,original,clone,notes
+Compact top navigation with brand, mode links and auth pills,layout,must,yes,no,RTL mirrored and Lamha labels
+Light gray request canvas with a raised white request card,layout,must,yes,no,Centered card on desktop and full width on mobile
+Pickup and dropoff rows with location dot connectors,ride request,must,yes,no,Uses existing Lamha location store
+Time chip and rider chip below the route rows,ride request,must,yes,no,Arabic labels لنفسك and الآن
+Full width dark primary search button,ride request,must,yes,no,Navy in Lamha instead of Uber black
+Location suggestion menu with set on map option,location,must,yes,no,Photon search and OSM picker
+Pickup and destination focus buttons on the map,map,must,yes,no,Existing Google embed recenter behavior
+Two step booking review and confirmation,booking,must,yes,no,Already present in Lamha
+Role locked student and driver panels,roles,must,yes,no,No cross role navigation
+Separate supervisor gate with no main app link,admin,must,yes,no,Existing unlinked route
+Private messages with student controlled admin grant,messages,must,yes,no,Existing permission rule
+University email OTP with student number and card upload,onboarding,must,yes,no,Demo OTP retained
+Live driver location focus with arrival estimate,map,should,yes,no,Existing realtime and demo drift
+Quick location chips for campus and nearby cities,location,should,yes,no,Existing quick presets
+Ride cards with price distance ETA and conditions,results,should,yes,no,Existing driver cards restyled
+Empty loading error and focus states everywhere,states,should,yes,no,Within the redesign
+Reduced motion support,motion,should,yes,no,Base curve and opacity fallback
+Scroll reveal for secondary sections,motion,could,yes,no,Used only on long admin and messages views
+Tagline reveal on a marketing entry page,marketing,could,no,no,Not part of the app shell
+Uber account login and payment methods,account,skip,yes,skip,Out of scope and not needed for Lamha
+Uber driver network and surge pricing,supply,skip,yes,skip,Cannot be cloned from a public page
+Uber wordmark UberMove font and licensed imagery,brand,skip,yes,skip,Lamha keeps its own brand
+Real SMS delivery and production signed URLs,infrastructure,skip,no,skip,Needs a Node host and a provider

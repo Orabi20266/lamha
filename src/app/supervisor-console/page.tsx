@@ -45,14 +45,14 @@ export default function SupervisorConsolePage() {
 
   if (adminUnlocked) {
     return (
-      <main className="flex h-dvh flex-col overflow-hidden bg-slate-50">
-        <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-navy-900 px-4 py-3 text-white md:px-6">
-          <ShieldCheck size={21} className="text-emerald-400" />
-          <div className="flex-1">
-            <p className="heading-6">لوحة الإشراف</p>
-            <p className="caption-2 text-slate-300">رابط خاص منفصل عن تطبيق الطلاب والسائقين</p>
+      <main className="flex h-dvh flex-col overflow-hidden bg-canvas">
+        <header className="nav-shell">
+          <ShieldCheck size={21} className="text-navy-900" />
+          <div className="min-w-0 flex-1">
+            <p className="heading-6 text-ink">لوحة الإشراف</p>
+            <p className="caption-2 text-ink-muted">رابط خاص منفصل عن تطبيق الطلاب والسائقين</p>
           </div>
-          <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-medium hover:bg-white/20">
+          <Link href="/" className="btn-pill">
             خروج <ArrowRight size={16} />
           </Link>
         </header>
@@ -64,16 +64,16 @@ export default function SupervisorConsolePage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas p-4">
       <form
         onSubmit={unlock}
-        className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl"
+        className="request-card w-full max-w-md"
       >
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-soft text-navy-900">
           <LockKeyhole size={26} />
         </span>
-        <h1 className="heading-5 mt-5 text-center text-navy-900">دخول المشرف</h1>
-        <p className="body-6 mt-2 text-center text-slate-500">
+        <h1 className="heading-5 mt-5 text-center text-ink">دخول المشرف</h1>
+        <p className="body-6 mt-2 text-center text-ink-muted">
           {mode === "live"
             ? "سيُتحقق من صلاحية المشرف عبر حساب Supabase المرتبط قبل عرض أي بيانات."
             : "هذه بوابة منفصلة عن تسجيل الطلاب والسائقين."}
@@ -94,11 +94,11 @@ export default function SupervisorConsolePage() {
             />
           </Field>
         )}
-        {mode === "live" && error && <p className="caption-2 mt-6 text-center text-rose-600">{error}</p>}
-        <Button type="submit" size="lg" className="mt-6 w-full" disabled={checking}>
+        {mode === "live" && error && <p className="caption-2 mt-6 text-center text-rose-700">{error}</p>}
+        <Button type="submit" className="btn-primary mt-6" disabled={checking}>
           <KeyRound size={18} /> {checking ? "جارٍ التحقق..." : "فتح لوحة الإشراف"}
         </Button>
-        <Link href="/" className="caption-2 mt-5 block text-center text-slate-500 hover:text-navy-900">
+        <Link href="/" className="caption-2 mt-5 block text-center text-ink-muted hover:text-ink">
           العودة إلى التطبيق الرئيسي
         </Link>
       </form>

@@ -22,7 +22,7 @@ import { liveIssueOtp, liveUploadDocument, liveVerifyOtp } from "@/lib/live-acti
 import { getSupabase } from "@/lib/supabase";
 import type { AuthSession, DriverApplication, Role } from "@/lib/types";
 import { CURRENT_DRIVER_ID, CURRENT_STUDENT_ID, useLamha } from "@/store/lamha-store";
-import { Badge, Button, Field, TextInput, cn } from "@/components/ui";
+import { Badge, Button, Field, TextInput } from "@/components/ui";
 
 type AuthTab = "student" | "driver" | "login";
 type Step = "form" | "otp" | "done";
@@ -307,27 +307,27 @@ export default function AuthPage() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-navy-900 px-6 py-5 text-white">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas p-4">
+      <div className="request-card w-full max-w-3xl overflow-hidden">
+        <div className="nav-shell -mx-4 -mt-4 px-4 md:-mx-6 md:-mt-6 md:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500 text-navy-950">
+            <span className="grid h-10 w-10 place-items-center rounded-lg bg-navy-900 text-emerald-400">
               <MapIcon size={22} />
             </span>
             <span>
-              <span className="heading-6 block leading-tight">لمحة</span>
-              <span className="caption-2 text-slate-300">حساب جديد بدقائق</span>
+              <span className="heading-6 block leading-tight text-navy-900">لمحة</span>
+              <span className="caption-2 text-ink-muted">حساب جديد بدقائق</span>
             </span>
           </Link>
-          <Link href="/" className="caption-2 inline-flex items-center gap-1 text-slate-300 hover:text-white">
+          <Link href="/" className="caption-2 mr-auto inline-flex items-center gap-1 text-ink-muted hover:text-ink">
             العودة للخريطة <ArrowRight size={15} />
           </Link>
         </div>
 
-        <div className="p-6">
+        <div className="pt-6">
           {step === "form" && (
             <>
-              <div className="mb-6 flex gap-2 rounded-xl bg-slate-100 p-1">
+              <div className="mb-6 flex flex-wrap gap-2">
                 {([
                   { key: "student", label: "تسجيل طالب", icon: GraduationCap },
                   { key: "driver", label: "تسجيل سائق", icon: CarFront },
@@ -338,10 +338,8 @@ export default function AuthPage() {
                     <button
                       key={item.key}
                       onClick={() => { setTab(item.key); setErrors({}); }}
-                      className={cn(
-                        "flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-300 ease-lamha",
-                        tab === item.key ? "bg-white text-navy-900 shadow-sm" : "text-slate-500 hover:text-navy-900",
-                      )}
+                      data-active={tab === item.key ? "true" : undefined}
+                      className="chip flex-1 justify-center text-sm"
                     >
                       <Icon size={16} /> {item.label}
                     </button>
@@ -369,7 +367,7 @@ export default function AuthPage() {
                 </div>
 
                 {tab === "student" && (
-                  <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+                  <div className="surface-card space-y-4 p-4">
                     <Field label="الرقم الجامعي" error={errors.studentNumber} hint="خمسة أرقام بالضبط">
                       <TextInput
                         dir="ltr"
@@ -380,13 +378,13 @@ export default function AuthPage() {
                         placeholder="24115"
                       />
                     </Field>
-                    <label className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 hover:border-emerald-400">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                    <label className="flex items-center gap-3 rounded-lg border border-dashed border-line bg-soft p-3 hover:border-line-input">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-navy-900 shadow-card">
                         <UploadCloud size={18} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="caption-2 block text-navy-900">صورة البطاقة الجامعية</span>
-                        <span className="caption-5 text-slate-500">
+                        <span className="caption-2 block text-ink">صورة البطاقة الجامعية</span>
+                        <span className="caption-5 text-ink-muted">
                           {docs.studentCard ? "تم اختيار الملف" : "مجلد خاص · JPG أو PNG · 8 ميجابايت كحد أقصى"}
                         </span>
                         {errors.studentCard && <span className="caption-5 block text-rose-600">{errors.studentCard}</span>}
@@ -397,16 +395,14 @@ export default function AuthPage() {
                 )}
 
                 {tab === "login" && mode === "demo" && (
-                  <div className="flex gap-2 rounded-xl bg-slate-50 p-2">
+                  <div className="flex flex-wrap gap-2">
                     {(["student", "driver"] as const).map((key) => (
                       <button
                         key={key}
                         type="button"
                         onClick={() => update("loginRole", key)}
-                        className={cn(
-                          "flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                          form.loginRole === key ? "bg-white text-navy-900 shadow-sm" : "text-slate-500 hover:text-navy-900",
-                        )}
+                        data-active={form.loginRole === key ? "true" : undefined}
+                        className="chip flex-1 justify-center text-sm"
                       >
                         {key === "student" ? "دخول تجريبي كطالب" : "دخول تجريبي كسائق"}
                       </button>
@@ -419,13 +415,13 @@ export default function AuthPage() {
                 </Field>
 
                 {tab === "driver" && (
-                  <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+                  <div className="surface-card space-y-4 p-4">
                     <div className="grid gap-4 sm:grid-cols-3">
                       <Field label="نوع المركبة">
                         <select
                           value={form.vehicleType}
                           onChange={(event) => update("vehicleType", event.target.value)}
-                          className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                          className="h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-300 ease-lamha placeholder:text-line-input focus:border-navy-900 focus:ring-2 focus:ring-navy-900/10"
                         >
                           <option>سيارة</option>
                           <option>دفع رباعي</option>
@@ -444,13 +440,13 @@ export default function AuthPage() {
                     </Field>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {DOC_FIELDS.map((doc) => (
-                        <label key={doc.key} className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 hover:border-emerald-400">
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                        <label key={doc.key} className="flex items-center gap-3 rounded-lg border border-dashed border-line bg-soft p-3 hover:border-line-input">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-navy-900 shadow-card">
                             <UploadCloud size={18} />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="caption-2 block text-navy-900">{doc.label}</span>
-                            <span className="caption-5 text-slate-500">{docs[doc.key] ? "تم اختيار الملف" : doc.hint}</span>
+                            <span className="caption-2 block text-ink">{doc.label}</span>
+                            <span className="caption-5 text-ink-muted">{docs[doc.key] ? "تم اختيار الملف" : doc.hint}</span>
                             {errors[doc.key] && <span className="caption-5 block text-rose-600">{errors[doc.key]}</span>}
                           </span>
                           <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(event) => handleFile(doc.key, event)} />
@@ -469,9 +465,9 @@ export default function AuthPage() {
 
           {step === "otp" && (
             <div className="mx-auto max-w-md py-4 text-center">
-              <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><Phone size={26} /></span>
-              <h1 className="heading-5 text-navy-900">تحقق من رقم الجوال</h1>
-              <p className="body-4 mt-2 text-slate-500">أرسلنا رمزاً من 6 أرقام إلى {form.phone}. لا يمكنك متابعة التسجيل بدونه.</p>
+              <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-xl bg-soft text-navy-900"><Phone size={26} /></span>
+              <h1 className="heading-5 text-ink">تحقق من رقم الجوال</h1>
+              <p className="body-4 mt-2 text-ink-muted">أرسلنا رمزاً من 6 أرقام إلى {form.phone}. لا يمكنك متابعة التسجيل بدونه.</p>
               <TextInput
                 dir="ltr"
                 inputMode="numeric"
@@ -481,19 +477,19 @@ export default function AuthPage() {
                 placeholder="000000"
                 className="mt-6 text-center text-lg tracking-[0.5em]"
               />
-              {errors.otp && <p className="caption-2 mt-2 text-rose-600">{errors.otp}</p>}
-              <p className="caption-2 mt-3 text-slate-500">الرمز التجريبي: <span dir="ltr" className="font-semibold text-navy-900">{DEMO_OTP}</span></p>
+              {errors.otp && <p className="caption-2 mt-2 text-rose-700">{errors.otp}</p>}
+              <p className="caption-2 mt-3 text-ink-muted">الرمز التجريبي: <span dir="ltr" className="font-semibold text-navy-900">{DEMO_OTP}</span></p>
               <Button className="mt-5 w-full" onClick={verifyOtp}>تحقق من الرمز</Button>
-              <button onClick={() => setStep("form")} className="caption-2 mt-4 text-slate-500 hover:text-navy-900">تعديل البيانات</button>
+              <button onClick={() => setStep("form")} className="caption-2 mt-4 text-ink-muted hover:text-ink">تعديل البيانات</button>
             </div>
           )}
 
           {step === "done" && (
             <div className="mx-auto max-w-md py-6 text-center">
-              <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><CheckCircle2 size={28} /></span>
-              <h1 className="heading-5 text-navy-900">تم توثيق الجوال</h1>
-              <p className="body-4 mt-2 text-slate-500">الخطوة الأخيرة: فعّل بريدك الإلكتروني ثم ادخل إلى حسابك.</p>
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-right">
+              <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-xl bg-soft text-navy-900"><CheckCircle2 size={28} /></span>
+              <h1 className="heading-5 text-ink">تم توثيق الجوال</h1>
+              <p className="body-4 mt-2 text-ink-muted">الخطوة الأخيرة: فعّل بريدك الإلكتروني ثم ادخل إلى حسابك.</p>
+              <div className="field-row mt-5 justify-between py-3">
                 <span className="caption-2 flex items-center gap-2 text-navy-800"><MailCheck size={17} className="text-emerald-600" /> رابط التفعيل أُرسل إلى {form.email}</span>
                 {emailVerified ? (
                   <Badge tone="success"><BadgeCheck size={14} /> مُفعّل</Badge>
@@ -502,7 +498,7 @@ export default function AuthPage() {
                 )}
               </div>
               {tab === "driver" && (
-                <p className="caption-2 mt-4 flex items-center justify-center gap-2 text-slate-500">
+                <p className="caption-2 mt-4 flex items-center justify-center gap-2 text-ink-muted">
                   <FileCheck2 size={16} /> سيبدأ حسابك بحالة «قيد المراجعة» حتى يعتمده المشرف.
                 </p>
               )}
