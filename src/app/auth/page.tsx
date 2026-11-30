@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   UploadCloud,
 } from "lucide-react";
+import { adminConsoleDisabled } from "@/lib/admin-access";
 import { DEMO_OTP } from "@/lib/demo-data";
 import { liveIssueOtp, liveUploadDocument, liveVerifyOtp } from "@/lib/live-actions";
 import { getSupabase } from "@/lib/supabase";
@@ -156,7 +157,7 @@ export default function AuthPage() {
         emailVerified: true,
         phoneVerified: true,
       });
-      router.push(signedInRole === "admin" ? "/supervisor-console" : "/");
+      router.push(signedInRole === "admin" && !adminConsoleDisabled ? "/supervisor-console" : "/");
       return;
     }
     if (!validate()) return;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, KeyRound, LockKeyhole, ShieldCheck } from "lucide-react";
 import { AdminPanel } from "@/components/AdminPanel";
 import { Button, Field, TextInput } from "@/components/ui";
+import { adminConsoleDisabled } from "@/lib/admin-access";
 import { liveCheckAdminRole } from "@/lib/live-actions";
 import { subscribeLiveSync } from "@/lib/live-sync";
 import { useLamha } from "@/store/lamha-store";
@@ -17,9 +18,29 @@ export default function SupervisorConsolePage() {
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    if (!adminUnlocked || mode !== "live") return;
+    if (adminConsoleDisabled || !adminUnlocked || mode !== "live") return;
     return subscribeLiveSync("admin", null, (snapshot) => setLiveData(snapshot), true);
   }, [adminUnlocked, mode, setLiveData]);
+
+  if (adminConsoleDisabled) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-canvas p-4">
+        <div className="request-card w-full max-w-md text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-soft text-navy-900">
+            <LockKeyhole size={26} />
+          </span>
+          <h1 className="heading-5 mt-5 text-ink">لوحة الإشراف متاحة على جهاز المشرف فقط</h1>
+          <p className="body-6 mt-2 text-ink-muted">
+            لا تُنشر هذه الصفحة على السيرفر. شغّل التطبيق محلياً باستخدام <code>npm run dev</code> ثم افتح{" "}
+            <code dir="ltr">http://127.0.0.1:3100/supervisor-console</code>.
+          </p>
+          <Link href="/" className="btn-primary mt-6">
+            العودة إلى التطبيق الرئيسي <ArrowRight size={18} />
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   const unlock = async (event: FormEvent) => {
     event.preventDefault();

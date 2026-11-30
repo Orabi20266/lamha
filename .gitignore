@@ -2,6 +2,7 @@ node_modules/
 .next/
 out/
 *.tsbuildinfo
+.supervisor-console.local-only/
 .env
 .env.local
 .env.*.local

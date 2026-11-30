@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { adminConsoleDisabled } from "@/lib/admin-access";
 import { formatDistance, formatFare } from "@/lib/geo";
 import { useLamha } from "@/store/lamha-store";
 import { LiveSync } from "@/components/LiveSync";
@@ -75,9 +76,15 @@ export default function MessagesPage() {
         <div className="request-card max-w-md">
           <ShieldCheck size={32} className="mx-auto text-emerald-600" />
           <h1 className="heading-5 mt-4 text-ink">استخدم رابط الإشراف المنفصل</h1>
-          <Link href="/supervisor-console" className="btn-primary mt-5">
-            فتح لوحة المشرف
-          </Link>
+          {adminConsoleDisabled ? (
+            <p className="caption-2 mt-5 text-ink-muted">
+              لوحة الإشراف متاحة على جهاز المشرف فقط عبر <code>npm run dev</code>.
+            </p>
+          ) : (
+            <Link href="/supervisor-console" className="btn-primary mt-5">
+              فتح لوحة المشرف
+            </Link>
+          )}
         </div>
       </main>
     );

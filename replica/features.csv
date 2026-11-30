@@ -8,7 +8,7 @@ Location suggestion menu with set on map option,location,must,yes,no,Photon sear
 Pickup and destination focus buttons on the map,map,must,yes,no,OSM map recenter with focus circle and Waze directions link
 Two step booking review and confirmation,booking,must,yes,no,Already present in Lamha
 Role locked student and driver panels,roles,must,yes,no,No cross role navigation
-Separate supervisor gate with no main app link,admin,must,yes,no,Existing unlinked route
+Separate supervisor gate with no main app link,admin,must,yes,no,Local dev only route excluded from static export
 Private messages with student controlled admin grant,messages,must,yes,no,Existing permission rule
 University email OTP with student number and card upload,onboarding,must,yes,no,Demo OTP retained
 Live driver location focus with arrival estimate,map,should,yes,no,Existing realtime and demo drift
