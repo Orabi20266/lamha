@@ -546,7 +546,6 @@ function BookingModal({
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [fareText, setFareText] = useState(String(fareFromMeters(tripDistance)));
-  const [step, setStep] = useState<"details" | "confirm">("details");
   const [error, setError] = useState("");
   const parsedFare = Math.round(Number(fareText) * 100) / 100;
 
@@ -556,7 +555,8 @@ function BookingModal({
     );
   };
 
-  const continueToConfirm = () => {
+  /** زر التأكيد داخل صفحة التفاصيل هو الذي يرسل الطلب إلى السائق. */
+  const confirmBooking = () => {
     if (!pickup || !destination) {
       setError("حدّد موقع الانطلاق والوجهة قبل الحجز.");
       return;
@@ -565,11 +565,6 @@ function BookingModal({
       setError("أدخل سعراً صحيحاً أكبر من صفر قبل الحجز.");
       return;
     }
-    setError("");
-    setStep("confirm");
-  };
-
-  const sendBooking = () => {
     const id = bookDriver(driver.id, conditions, note, parsedFare);
     if (!id) {
       setError("لم يتم إرسال الطلب. تحقق من توفر المقاعد وتحديد المسار والسعر.");
@@ -584,27 +579,17 @@ function BookingModal({
     <Modal
       open
       onClose={onClose}
-      title={step === "confirm" ? "تأكيد إرسال الطلب" : "تفاصيل الرحلة والحجز"}
+      title="تفاصيل الرحلة والحجز"
       wide
       footer={
-        step === "details" ? (
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={continueToConfirm}>
-              <Check size={16} /> تأكيد الحجز
-            </Button>
-            <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Button className="flex-1" onClick={sendBooking}>
-              <Check size={16} /> إرسال الطلب إلى {driver.name}
-            </Button>
-            <Button variant="secondary" onClick={() => setStep("details")}>رجوع</Button>
-          </div>
-        )
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={confirmBooking}>
+            <Check size={16} /> تأكيد الحجز وإرساله للسائق
+          </Button>
+          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+        </div>
       }
     >
-      <div className={cn(step === "confirm" && "hidden")}>
       <div className="mb-4 flex items-center gap-3 rounded-xl bg-soft p-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={driver.vehiclePhoto} alt="" className="h-14 w-16 shrink-0 rounded-lg object-cover" />
@@ -702,34 +687,17 @@ function BookingModal({
         </Field>
       )}
 
-      <div className="mb-3 flex items-start gap-2 rounded-xl bg-navy-900 p-3 text-slate-300">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-400" />
-        <p className="caption-2 leading-relaxed">
-          سيُرسل الطلب إلى السائق بانتظار موافقته. يمكنك متابعة الحالة ومراسلته من داخل المنصة فقط.
-        </p>
-      </div>
-      </div>
-      {step === "confirm" && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-emerald-700 shadow-card">
-            <ShieldCheck size={26} />
-          </span>
-          <p className="title-2 mt-3 text-ink">تأكيد الحجز مع {driver.name}</p>
-          <p className="body-6 mx-auto mt-2 max-w-lg leading-relaxed text-ink-muted">
-            هل تريد إرسال طلب الرحلة إلى {driver.name} بسعر {formatFare(parsedFare)}؟ سيبقى الطلب بانتظار موافقته، وله تعديل السعر قبل قبوله أو رفضه.
+      <div className="mb-3 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-700" />
+        <div className="min-w-0">
+          <p className="title-3 text-ink">تأكيد الحجز مع {driver.name}</p>
+          <p className="caption-2 mt-1 leading-relaxed text-ink-muted">
+            بالضغط على «تأكيد الحجز وإرساله للسائق» سيُرسل طلبك بسعر{' '}
+            {formatFare(Number.isFinite(parsedFare) ? parsedFare : 0)} من {pickupLabel} إلى {destinationLabel}.
+            سيبقى الطلب بانتظار موافقة السائق، وله قبول السعر أو تعديله قبل القبول.
           </p>
-          <div className="mt-4 grid gap-2 text-right sm:grid-cols-2">
-            <div className="rounded-xl bg-white p-3">
-              <p className="caption-3 text-ink-muted">نقطة الانطلاق</p>
-              <p className="caption-2 mt-1 truncate text-ink">{pickupLabel}</p>
-            </div>
-            <div className="rounded-xl bg-white p-3">
-              <p className="caption-3 text-ink-muted">الوجهة</p>
-              <p className="caption-2 mt-1 truncate text-ink">{destinationLabel}</p>
-            </div>
-          </div>
         </div>
-      )}
+      </div>
       {error && <p className="caption-2 mb-2 text-rose-700">{error}</p>}
     </Modal>
   );
