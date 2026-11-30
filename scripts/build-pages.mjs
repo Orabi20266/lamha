@@ -35,7 +35,7 @@ try {
     env: {
       ...process.env,
       LAMHA_STATIC_EXPORT: "1",
-      NEXT_PUBLIC_BASE_PATH: process.env.NEXT_PUBLIC_BASE_PATH || "/lamha",
+      NEXT_PUBLIC_BASE_PATH: process.env.NEXT_PUBLIC_BASE_PATH ?? "/lamha",
     },
   });
   status = result.status ?? 1;

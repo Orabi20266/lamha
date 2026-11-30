@@ -6,6 +6,7 @@
     "dev": "next dev --hostname 127.0.0.1 --port 3100",
     "build": "next build",
     "build:pages": "node scripts/build-pages.mjs",
+    "build:cloudflare": "NEXT_PUBLIC_BASE_PATH= node scripts/build-pages.mjs",
     "start": "next start --hostname 127.0.0.1 --port 3100"
   },
   "dependencies": {
