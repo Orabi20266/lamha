@@ -1,3 +1,4 @@
+import { LOW_RATING_WARNING_MESSAGE } from "./driver-feedback";
 import { distanceMeters, fareFromMeters } from "./geo";
 import { DAY_MS, SUBSCRIPTION_PLANS, makeSubscription } from "./subscriptions";
 import type { SubscriptionPlan, SubscriptionStatus } from "./types";
@@ -6,6 +7,8 @@ import type {
   Booking,
   Driver,
   DriverApplication,
+  DriverReport,
+  DriverWarning,
   Message,
   Rating,
   Student,
@@ -13,6 +16,8 @@ import type {
 } from "./types";
 
 export const DEMO_OTP = "123456";
+
+const registeredDaysAgo = (days: number) => Date.now() - days * DAY_MS;
 
 /** اشتراك تجريبي بمدة متبقية محددة ليعرض المشرف حالات مختلفة عند فتح لوحته. */
 function demoSubscription(
@@ -98,6 +103,7 @@ export const demoDrivers: Driver[] = [
     availableSeats: 2,
     ratingAverage: 4.8,
     ratingCount: 23,
+    registeredAt: registeredDaysAgo(412),
     status: "approved",
     isOnline: true,
     location: { lat: 31.9548, lng: 35.1936 },
@@ -119,6 +125,7 @@ export const demoDrivers: Driver[] = [
     availableSeats: 3,
     ratingAverage: 4.9,
     ratingCount: 41,
+    registeredAt: registeredDaysAgo(690),
     status: "approved",
     isOnline: true,
     location: { lat: 31.9631, lng: 35.2064 },
@@ -140,6 +147,7 @@ export const demoDrivers: Driver[] = [
     availableSeats: 1,
     ratingAverage: 4.6,
     ratingCount: 17,
+    registeredAt: registeredDaysAgo(238),
     status: "approved",
     isOnline: true,
     location: { lat: 31.9472, lng: 35.1822 },
@@ -161,6 +169,7 @@ export const demoDrivers: Driver[] = [
     availableSeats: 0,
     ratingAverage: 4.7,
     ratingCount: 29,
+    registeredAt: registeredDaysAgo(505),
     status: "approved",
     isOnline: true,
     location: { lat: 31.9764, lng: 35.2155 },
@@ -182,6 +191,7 @@ export const demoDrivers: Driver[] = [
     availableSeats: 4,
     ratingAverage: 5,
     ratingCount: 8,
+    registeredAt: registeredDaysAgo(96),
     status: "approved",
     isOnline: false,
     location: { lat: 31.9335, lng: 35.1946 },
@@ -201,8 +211,9 @@ export const demoDrivers: Driver[] = [
     vehiclePhoto: vehiclePhoto("#BE123C", "مازدا ٦"),
     totalSeats: 4,
     availableSeats: 2,
-    ratingAverage: 4.4,
+    ratingAverage: 1.8,
     ratingCount: 12,
+    registeredAt: registeredDaysAgo(184),
     status: "approved",
     isOnline: true,
     location: { lat: 31.9882, lng: 35.2271 },
@@ -278,6 +289,53 @@ export const demoRatings: Rating[] = [
     score: 4,
     comment: "رحلة جيدة، تأخر قليلاً عند نقطة الانطلاق.",
     createdAt: Date.now() - 1000 * 60 * 60 * 74,
+  },
+];
+
+/** تحذير جاهز للسائق الذي يقل تقييمه عن نجمتين، ليظهر في لوحته وفي لوحة المشرف. */
+export const demoDriverWarnings: DriverWarning[] = [
+  {
+    id: "warn-1",
+    driverId: "drv-6",
+    message: LOW_RATING_WARNING_MESSAGE,
+    ratingId: "rat-low-6",
+    createdAt: Date.now() - 1000 * 60 * 60 * 20,
+  },
+];
+
+export const demoDriverReports: DriverReport[] = [
+  {
+    id: "report-1",
+    driverId: "drv-6",
+    category: "behavior",
+    details: "تأخر السائق أكثر من عشرين دقيقة دون إشعار مسبق، وتصرّف بعصبية أمام الطلاب.",
+    reporterName: "طالب مجهول",
+    status: "reviewing",
+    adminNote: "جارٍ التواصل مع السائق للاستماع إلى روايته.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 28,
+    updatedAt: Date.now() - 1000 * 60 * 60 * 22,
+  },
+  {
+    id: "report-2",
+    driverId: "drv-6",
+    category: "unsafe",
+    details: "القيادة بسرعة عالية بين البيرة وبيرزيت وعدم الالتزام بإشارة المرور.",
+    reporterName: "سارة القحطاني",
+    status: "open",
+    createdAt: Date.now() - 1000 * 60 * 60 * 19,
+    updatedAt: Date.now() - 1000 * 60 * 60 * 19,
+  },
+  {
+    id: "report-3",
+    driverId: "drv-3",
+    category: "late",
+    details: "حجز الصباح تأخر خمس دقائق عن الموعد المحدد.",
+    reporterName: "عبدالله الحربي",
+    status: "resolved",
+    adminNote: "تمت مراجعة الموعد وتذكير السائق بالالتزام.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 96,
+    updatedAt: Date.now() - 1000 * 60 * 60 * 70,
+    resolvedAt: Date.now() - 1000 * 60 * 60 * 70,
   },
 ];
 

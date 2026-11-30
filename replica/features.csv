@@ -19,7 +19,11 @@ Reduced motion support,motion,should,yes,no,Base curve and opacity fallback
 Scroll reveal for secondary sections,motion,could,yes,no,Used only on long admin and messages views
 Driver sees booked student names and live location until boarding,driver,must,no,yes,Focus marker and stop tracking on boarded
 Driver editable fare and scheduled time per booking,driver,must,no,yes,Owner-only Supabase RPC update_booking_trip
-Admin manages driver accounts and subscription plans,admin,must,no,yes,Weekly monthly quarterly yearly with admin only RPCs
+Admin manages driver accounts and subscription plans with editable price and duration,admin,must,no,yes,Weekly monthly quarterly yearly with admin only RPCs
+Admin driver cards show public data and remaining time first with details on demand,admin,must,no,yes,Sorted by remaining subscription duration
+Driver registration date and rating shown in supervisor console,admin,must,no,yes,Registration date from driver_profiles created_at
+Low driver rating sends in-app warning message,driver,must,no,yes,Triggered below two out of five and visible in driver panel
+Admin reports and complaints page per driver,admin,must,no,yes,Driver sees own reports and status with admin only write RPCs
 Tagline reveal on a marketing entry page,marketing,could,no,no,Not part of the app shell
 Uber account login and payment methods,account,skip,yes,skip,Out of scope and not needed for Lamha
 Uber driver network and surge pricing,supply,skip,yes,skip,Cannot be cloned from a public page

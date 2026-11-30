@@ -1,10 +1,16 @@
 "use client";
 
 import { create } from "zustand";
+import {
+  LOW_RATING_THRESHOLD,
+  LOW_RATING_WARNING_MESSAGE,
+} from "@/lib/driver-feedback";
 import { MAP_BOUNDS, distanceMeters, fareFromMeters, UNIVERSITY_LOCATION } from "@/lib/geo";
 import { SUBSCRIPTION_PLANS, makeSubscription, planEndDate } from "@/lib/subscriptions";
 import {
   liveAcceptBooking,
+  liveAcknowledgeDriverWarning,
+  liveAddDriverReport,
   liveCancelBooking,
   liveCompleteTrip,
   liveGrantAdminAccess,
@@ -13,6 +19,7 @@ import {
   liveInsertRating,
   liveRejectBooking,
   liveSetDriverAccountStatus,
+  liveSetDriverReportStatus,
   liveSetDriverSubscription,
   liveSetOnline,
   liveSetSeats,
@@ -24,7 +31,9 @@ import {
 import {
   demoAcceptedBooking,
   demoApplications,
+  demoDriverReports,
   demoDrivers,
+  demoDriverWarnings,
   demoMessages,
   demoRatings,
   demoTemporaryBooking,
@@ -37,8 +46,12 @@ import type {
   Booking,
   Driver,
   DriverApplication,
+  DriverReport,
+  DriverReportCategory,
+  DriverReportStatus,
   DriverSubscription,
   DriverVerification,
+  DriverWarning,
   GeoPoint,
   MapFocus,
   Message,
@@ -68,6 +81,8 @@ interface LamhaStore {
   messages: Message[];
   trips: Trip[];
   ratings: Rating[];
+  warnings: DriverWarning[];
+  reports: DriverReport[];
   applications: DriverApplication[];
   toasts: Toast[];
   currentStudentId: string;
@@ -110,6 +125,8 @@ interface LamhaStore {
     bookings?: Booking[];
     students?: Student[];
     ratings?: Rating[];
+    warnings?: DriverWarning[];
+    reports?: DriverReport[];
     trips?: Trip[];
     applications?: DriverApplication[];
     messages?: Message[];
@@ -146,6 +163,18 @@ interface LamhaStore {
     driverId: string,
     patch: Partial<DriverSubscription> & { plan?: SubscriptionPlan },
   ) => void;
+  acknowledgeDriverWarning: (warningId: string) => void;
+  addDriverReport: (input: {
+    driverId: string;
+    category: DriverReportCategory;
+    details: string;
+    reporterName?: string;
+  }) => void;
+  setDriverReportStatus: (
+    reportId: string,
+    status: DriverReportStatus,
+    adminNote?: string,
+  ) => void;
 
   pushToast: (title: string, detail: string | undefined, tone: Toast["tone"]) => void;
   dismissToast: (id: string) => void;
@@ -171,6 +200,8 @@ const initialState = {
   messages: demoMessages,
   trips: demoTrips,
   ratings: demoRatings,
+  warnings: demoDriverWarnings,
+  reports: demoDriverReports,
   applications: demoApplications,
   toasts: [] as Toast[],
   currentStudentId: CURRENT_STUDENT_ID,
@@ -609,21 +640,39 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       comment: comment.trim(),
       createdAt: Date.now(),
     };
+    const driver = state.drivers.find((item) => item.id === booking.driverId);
+    const alreadyRated = state.ratings.some(
+      (item) => item.bookingId === bookingId && item.driverId === booking.driverId,
+    );
+    const previousCount = driver?.ratingCount ?? 0;
+    const previousAverage = driver?.ratingAverage ?? 0;
+    const count = previousCount + (alreadyRated ? 0 : 1);
+    const sum = previousAverage * previousCount + (alreadyRated ? 0 : score);
+    const average = count > 0 ? Number((sum / count).toFixed(1)) : 0;
+    const needsWarning =
+      !alreadyRated &&
+      average > 0 &&
+      average < LOW_RATING_THRESHOLD &&
+      !state.warnings.some(
+        (item) => item.driverId === booking.driverId && !item.acknowledgedAt,
+      );
+    const warning: DriverWarning | null = needsWarning
+      ? {
+          id: `warn-${rating.id}`,
+          driverId: booking.driverId,
+          message: LOW_RATING_WARNING_MESSAGE,
+          ratingId: rating.id,
+          createdAt: Date.now(),
+        }
+      : null;
     set((current) => ({
       ratings: [rating, ...current.ratings],
-      drivers: current.drivers.map((driver) => {
-        if (driver.id !== booking.driverId) return driver;
-        const alreadyRated = current.ratings.some(
-          (item) => item.bookingId === bookingId && item.driverId === driver.id,
-        );
-        const sum = driver.ratingAverage * driver.ratingCount + score;
-        const count = driver.ratingCount + (alreadyRated ? 0 : 1);
-        return {
-          ...driver,
-          ratingCount: count,
-          ratingAverage: Number((sum / Math.max(1, count)).toFixed(1)),
-        };
-      }),
+      warnings: warning ? [warning, ...current.warnings] : current.warnings,
+      drivers: current.drivers.map((item) =>
+        item.id === booking.driverId
+          ? { ...item, ratingCount: count, ratingAverage: average }
+          : item,
+      ),
       bookings: current.bookings.map((item) =>
         item.id === bookingId ? { ...item, status: "completed" as const } : item,
       ),
@@ -638,6 +687,9 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       });
     }
     state.pushToast("شكراً لتقييمك", "ظهر التقييم فوراً في ملف السائق وبطاقته.", "success");
+    if (warning) {
+      state.pushToast("تم إرسال تحذير إلى السائق", LOW_RATING_WARNING_MESSAGE, "info");
+    }
   },
 
   setDriverOnline: (driverId, online) => {
@@ -721,6 +773,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       availableSeats: application.totalSeats,
       ratingAverage: 0,
       ratingCount: 0,
+      registeredAt: Date.now(),
       status: "approved",
       isOnline: true,
       location: {
@@ -809,5 +862,72 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       `${driver.name} · ${SUBSCRIPTION_PLANS[plan].label} · ${new Intl.DateTimeFormat("ar", { dateStyle: "medium" }).format(endDate)}`,
       "success",
     );
+  },
+
+  acknowledgeDriverWarning: (warningId) => {
+    const state = get();
+    const warning = state.warnings.find((item) => item.id === warningId);
+    if (!warning || warning.acknowledgedAt) return;
+    const now = Date.now();
+    set((current) => ({
+      warnings: current.warnings.map((item) =>
+        item.id === warningId ? { ...item, acknowledgedAt: now } : item,
+      ),
+    }));
+    if (state.mode === "live") void liveAcknowledgeDriverWarning(warningId);
+    state.pushToast("تمت قراءة التحذير", "اطّلعت على ملاحظة انخفاض التقييم.", "success");
+  },
+
+  addDriverReport: ({ driverId, category, details, reporterName }) => {
+    const state = get();
+    const driver = state.drivers.find((item) => item.id === driverId);
+    const text = details.trim();
+    if (!driver || text.length < 3) return;
+    const now = Date.now();
+    const report: DriverReport = {
+      id: makeId("report"),
+      driverId,
+      category,
+      details: text,
+      reporterName: reporterName?.trim() || undefined,
+      status: "open",
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((current) => ({ reports: [report, ...current.reports] }));
+    if (state.mode === "live") {
+      void liveAddDriverReport({
+        driverId,
+        category,
+        details: text,
+        reporterName: report.reporterName,
+      });
+    }
+    state.pushToast("تم تسجيل البلاغ", `أُضيف بلاغ جديد إلى ملف ${driver.name}.`, "success");
+  },
+
+  setDriverReportStatus: (reportId, status, adminNote) => {
+    const state = get();
+    const report = state.reports.find((item) => item.id === reportId);
+    if (!report) return;
+    const now = Date.now();
+    const resolved = status === "resolved" || status === "dismissed";
+    set((current) => ({
+      reports: current.reports.map((item) =>
+        item.id === reportId
+          ? {
+              ...item,
+              status,
+              adminNote: adminNote === undefined ? item.adminNote : adminNote.trim() || undefined,
+              updatedAt: now,
+              resolvedAt: resolved ? now : undefined,
+            }
+          : item,
+      ),
+    }));
+    if (state.mode === "live") {
+      void liveSetDriverReportStatus(reportId, status, adminNote);
+    }
+    state.pushToast("تم تحديث حالة البلاغ", "ظهرت الحالة الجديدة للسائق فوراً.", "success");
   },
 }));

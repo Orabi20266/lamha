@@ -17,6 +17,7 @@ import {
   Plus,
   Route,
   Sparkles,
+  TriangleAlert,
   UserCheck,
   UsersRound,
   Wallet,
@@ -26,10 +27,11 @@ import { conditionIcon, conditionLabel } from "@/lib/conditions";
 import { formatDistance, formatFare } from "@/lib/geo";
 import type { Booking, Student } from "@/lib/types";
 import { useLamha } from "@/store/lamha-store";
+import { DriverReportsPanel } from "./DriverReports";
 import { RelativeTime } from "./RelativeTime";
 import { Badge, Button, EmptyState, SectionTitle, Toggle, cn } from "./ui";
 
-type DriverTab = "requests" | "passengers";
+type DriverTab = "requests" | "passengers" | "reports";
 
 function ConditionsBlock({ conditions, note }: { conditions: string[]; note?: string }) {
   if (conditions.length === 0 && !note) {
@@ -227,9 +229,18 @@ export function DriverPanel() {
     addDemoRequest,
     fillDriverSeats,
     currentDriverId,
+    warnings,
+    reports,
+    acknowledgeDriverWarning,
   } = useLamha();
   const [tab, setTab] = useState<DriverTab>("requests");
   const driver = drivers.find((item) => item.id === currentDriverId);
+  const activeWarnings = driver
+    ? warnings.filter((item) => item.driverId === driver.id && !item.acknowledgedAt)
+    : [];
+  const reportCount = driver
+    ? reports.filter((item) => item.driverId === driver.id).length
+    : 0;
 
   const incoming = useMemo(
     () => bookings.filter((item) => item.driverId === currentDriverId && item.status === "pending_approval"),
@@ -249,6 +260,34 @@ export function DriverPanel() {
         <h1 className="heading-5 mt-1 text-ink">أهلاً {driver.name}</h1>
         <p className="body-6 mt-1 text-ink-muted">{driver.vehicleModel} · {driver.plate}</p>
       </header>
+
+      {activeWarnings.length > 0 && (
+        <section className="surface-card border-rose-200 bg-rose-50 p-4">
+          <div className="flex items-start gap-2">
+            <TriangleAlert size={19} className="mt-0.5 shrink-0 text-rose-700" />
+            <div className="min-w-0 flex-1">
+              <p className="title-3 text-rose-900">تحذير بخصوص تقييمك</p>
+              {activeWarnings.map((warning) => (
+                <div key={warning.id} className="mt-2 rounded-lg bg-white/80 p-2">
+                  <p className="caption-2 text-rose-900">{warning.message}</p>
+                  <p className="caption-3 mt-1 text-rose-700"><RelativeTime timestamp={warning.createdAt} /></p>
+                </div>
+              ))}
+              <Button
+                size="sm"
+                variant="secondary"
+                className="mt-3"
+                onClick={() => {
+                  const first = activeWarnings[0];
+                  if (first) acknowledgeDriverWarning(first.id);
+                }}
+              >
+                <Check size={14} /> تمت القراءة
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="surface-card p-4">
         <div className="flex items-center justify-between gap-3">
@@ -324,6 +363,17 @@ export function DriverPanel() {
           <UserCheck size={16} /> الركاب المحجوزون
           {passengers.length > 0 && <Badge tone="info">{passengers.length}</Badge>}
         </button>
+        <button
+          onClick={() => setTab("reports")}
+          aria-pressed={tab === "reports"}
+          className={cn(
+            "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-[background-color,transform] duration-300 ease-lamha active:scale-[0.98]",
+            tab === "reports" ? "bg-navy-900 text-on-accent" : "text-ink-muted hover:text-ink",
+          )}
+        >
+          <TriangleAlert size={16} /> الإبلاغات
+          {reportCount > 0 && <Badge tone="warning">{reportCount}</Badge>}
+        </button>
       </div>
 
       {tab === "requests" ? (
@@ -372,7 +422,7 @@ export function DriverPanel() {
             </div>
           )}
         </section>
-      ) : (
+      ) : tab === "passengers" ? (
         <section>
           <SectionTitle title="الطلاب المحجوزون" subtitle="الأسماء والمواقع المباشرة حتى الصعود، مع تحديد السعر والموعد لكل راكب." />
           {passengers.length === 0 ? (
@@ -395,6 +445,14 @@ export function DriverPanel() {
               </Button>
             </div>
           )}
+        </section>
+      ) : (
+        <section>
+          <SectionTitle
+            title="الإبلاغات والشكاوى"
+            subtitle="البلاغات المسجّلة ضدك تظهر هنا مع حالة مراجعة المشرف وملاحظاته."
+          />
+          <DriverReportsPanel driverId={driver.id} readOnly />
         </section>
       )}
     </div>

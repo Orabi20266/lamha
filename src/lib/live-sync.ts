@@ -7,8 +7,12 @@ import type {
   Booking,
   Driver,
   DriverApplication,
+  DriverReport,
+  DriverReportCategory,
+  DriverReportStatus,
   DriverSubscription,
   DriverVerification,
+  DriverWarning,
   GeoPoint,
   Message,
   QuickConditionKey,
@@ -25,6 +29,8 @@ export interface LiveSnapshot {
   bookings?: Booking[];
   students?: Student[];
   ratings?: Rating[];
+  warnings?: DriverWarning[];
+  reports?: DriverReport[];
   trips?: Trip[];
   applications?: DriverApplication[];
   messages?: Message[];
@@ -93,6 +99,7 @@ function mapDriver(
     availableSeats: Number(row.available_seats ?? 0),
     ratingAverage: Number(row.rating_average ?? 0),
     ratingCount: Number(row.rating_count ?? 0),
+    registeredAt: row.created_at ? toMillis(row.created_at) : undefined,
     status: "approved",
     isOnline: true,
     location: {
@@ -133,6 +140,11 @@ function mapAdminDriver(row: Record<string, unknown>): Driver {
     availableSeats: Number(row.available_seats ?? 0),
     ratingAverage: Number(row.rating_average ?? 0),
     ratingCount: Number(row.rating_count ?? 0),
+    registeredAt: row.registered_at
+      ? toMillis(row.registered_at)
+      : row.created_at
+        ? toMillis(row.created_at)
+        : undefined,
     status: String(row.status ?? "pending") as DriverVerification,
     subscription,
     isOnline: row.is_online === true,
@@ -181,6 +193,33 @@ function mapRating(row: Record<string, unknown>): Rating {
     score: Number(row.score),
     comment: String(row.comment ?? ""),
     createdAt: toMillis(row.created_at),
+  };
+}
+
+function mapWarning(row: Record<string, unknown>): DriverWarning {
+  return {
+    id: String(row.id),
+    driverId: String(row.driver_id),
+    message: String(row.message ?? ""),
+    ratingId: row.rating_id ? String(row.rating_id) : undefined,
+    createdAt: toMillis(row.created_at),
+    acknowledgedAt: row.acknowledged_at ? toMillis(row.acknowledged_at) : undefined,
+  };
+}
+
+function mapReport(row: Record<string, unknown>): DriverReport {
+  return {
+    id: String(row.id),
+    driverId: String(row.driver_id),
+    category: String(row.category ?? "other") as DriverReportCategory,
+    details: String(row.details ?? ""),
+    reporterName: row.reporter_name ? String(row.reporter_name) : undefined,
+    bookingId: row.booking_id ? String(row.booking_id) : undefined,
+    status: String(row.status ?? "open") as DriverReportStatus,
+    adminNote: row.admin_note ? String(row.admin_note) : undefined,
+    createdAt: toMillis(row.created_at),
+    updatedAt: row.updated_at ? toMillis(row.updated_at) : toMillis(row.created_at),
+    resolvedAt: row.resolved_at ? toMillis(row.resolved_at) : undefined,
   };
 }
 
@@ -281,6 +320,27 @@ export async function fetchLiveSnapshot(
   const { data: ratingRows } = await supabase.from("ratings").select("*").order("created_at", { ascending: false });
   snapshot.ratings = ((ratingRows ?? []) as Record<string, unknown>[]).map(mapRating);
 
+  if (role === "driver" || role === "admin") {
+    const warningQuery = supabase
+      .from("driver_warnings")
+      .select("*")
+      .order("created_at", { ascending: false });
+    const reportQuery = supabase
+      .from("driver_reports")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (role === "driver") {
+      warningQuery.eq("driver_id", user.id);
+      reportQuery.eq("driver_id", user.id);
+    }
+    const [{ data: warningRows }, { data: reportRows }] = await Promise.all([
+      warningQuery,
+      reportQuery,
+    ]);
+    snapshot.warnings = ((warningRows ?? []) as Record<string, unknown>[]).map(mapWarning);
+    snapshot.reports = ((reportRows ?? []) as Record<string, unknown>[]).map(mapReport);
+  }
+
   if (role === "driver") {
     const { data: studentRows } = await supabase.rpc("driver_booking_students", { p_driver_id: user.id });
     snapshot.students = ((studentRows ?? []) as Record<string, unknown>[]).map(
@@ -360,6 +420,8 @@ export function subscribeLiveSync(
     .on("postgres_changes", { event: "*", schema: "public", table: "driver_profiles" }, refresh)
     .on("postgres_changes", { event: "*", schema: "public", table: "driver_locations" }, refresh)
     .on("postgres_changes", { event: "*", schema: "public", table: "ratings" }, refresh)
+    .on("postgres_changes", { event: "*", schema: "public", table: "driver_warnings" }, refresh)
+    .on("postgres_changes", { event: "*", schema: "public", table: "driver_reports" }, refresh)
     .on("postgres_changes", { event: "*", schema: "public", table: "booking_conditions" }, refresh)
     .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, refresh)
     .subscribe();

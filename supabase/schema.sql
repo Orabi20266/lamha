@@ -198,6 +198,34 @@ create table if not exists public.ratings (
   constraint rating_one_per_booking unique (booking_id, student_id)
 );
 
+-- تحذير يصل إلى السائق تلقائياً عندما يقل متوسط تقييمه عن نجمتين.
+create table if not exists public.driver_warnings (
+  id               uuid primary key default gen_random_uuid(),
+  driver_id        uuid not null references public.driver_profiles(user_id) on delete cascade,
+  rating_id        uuid references public.ratings(id) on delete set null,
+  message          text not null,
+  created_at       timestamptz not null default now(),
+  acknowledged_at  timestamptz
+);
+
+-- الإبلاغات والشكاوى المسجّلة ضد كل سائق، يراها السائق والمشرف.
+create table if not exists public.driver_reports (
+  id            uuid primary key default gen_random_uuid(),
+  driver_id     uuid not null references public.driver_profiles(user_id) on delete cascade,
+  reporter_id   uuid references public.users(id) on delete set null,
+  reporter_name text,
+  category      text not null
+    check (category in ('late', 'unsafe', 'behavior', 'cleanliness', 'other')),
+  details       text not null
+    check (char_length(btrim(details)) between 3 and 2000),
+  status        text not null default 'open'
+    check (status in ('open', 'reviewing', 'resolved', 'dismissed')),
+  admin_note    text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  resolved_at   timestamptz
+);
+
 -- الرسائل الخاصة بين الطالب والسائق: إدراج فقط، بلا تعديل أو حذف.
 create table if not exists public.messages (
   id           uuid primary key default gen_random_uuid(),
@@ -229,6 +257,11 @@ create index if not exists bookings_trip_id_idx on public.bookings (trip_id);
 create index if not exists booking_conditions_booking_idx on public.booking_conditions (booking_id);
 create index if not exists ratings_driver_idx on public.ratings (driver_id);
 create index if not exists ratings_booking_idx on public.ratings (booking_id);
+create index if not exists driver_warnings_driver_idx on public.driver_warnings (driver_id, created_at desc);
+create unique index if not exists driver_warnings_rating_unique
+  on public.driver_warnings (rating_id) where rating_id is not null;
+create index if not exists driver_reports_driver_idx on public.driver_reports (driver_id, created_at desc);
+create index if not exists driver_reports_status_idx on public.driver_reports (status);
 create index if not exists messages_booking_created_idx on public.messages (booking_id, created_at);
 create index if not exists bookings_admin_access_idx on public.bookings (admin_access_granted) where admin_access_granted;
 
@@ -261,6 +294,10 @@ drop trigger if exists trips_set_updated_at on public.trips;
 create trigger trips_set_updated_at before update on public.trips
   for each row execute function public.set_updated_at();
 
+drop trigger if exists driver_reports_set_updated_at on public.driver_reports;
+create trigger driver_reports_set_updated_at before update on public.driver_reports
+  for each row execute function public.set_updated_at();
+
 -- إعادة حساب تقييم السائق بعد إدراج/حذف/تعديل تقييم.
 create or replace function public.recalc_driver_rating(p_driver_id uuid)
 returns void
@@ -281,6 +318,9 @@ language plpgsql
 security definer
 set search_path = public, extensions, pg_temp
 as $$
+declare
+  v_average numeric;
+  v_count   integer;
 begin
   -- UPDATE قد يغيّر السائق: نحدّث القديم والجديد.
   if tg_op = 'UPDATE' and old.driver_id is distinct from new.driver_id then
@@ -293,6 +333,30 @@ begin
   end if;
 
   perform public.recalc_driver_rating(new.driver_id);
+
+  -- متوسط أقل من نجمتين: رسالة تحذير واحدة غير مقروءة لكل سائق.
+  select rating_average, rating_count
+    into v_average, v_count
+    from public.driver_profiles
+   where user_id = new.driver_id;
+
+  if tg_op in ('INSERT', 'UPDATE')
+     and v_count > 0
+     and v_average < 2
+     and not exists (
+       select 1 from public.driver_warnings dw
+        where dw.driver_id = new.driver_id and dw.acknowledged_at is null
+     )
+  then
+    insert into public.driver_warnings (driver_id, rating_id, message)
+    values (
+      new.driver_id,
+      new.id,
+      'انخفض متوسط تقييمك إلى أقل من نجمتين من ٥. راجع ملاحظات الطلاب وحسّن جودة الرحلة.'
+    )
+    on conflict (rating_id) where rating_id is not null do nothing;
+  end if;
+
   return new;
 end $$;
 
@@ -862,6 +926,7 @@ returns table (
   vehicle_model            text,
   plate_number             text,
   status                   text,
+  registered_at            timestamptz,
   is_online                boolean,
   total_seats              integer,
   available_seats          integer,
@@ -892,6 +957,7 @@ begin
            dp.vehicle_model,
            dp.plate_number,
            dp.status::text,
+           dp.created_at,
            coalesce(dl.is_online, false),
            dp.total_seats,
            dp.available_seats,
@@ -910,6 +976,79 @@ begin
      order by dp.created_at desc;
 end $$;
 
+-- الإبلاغات والشكاوى: المشرف وحده يسجّلها ويحدّث حالتها.
+create or replace function public.admin_add_driver_report(
+  p_driver_id uuid,
+  p_category text,
+  p_details text,
+  p_reporter_name text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_report_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  if p_category not in ('late', 'unsafe', 'behavior', 'cleanliness', 'other')
+     or char_length(btrim(coalesce(p_details, ''))) not between 3 and 2000 then
+    raise exception 'Invalid driver report' using errcode = '23514';
+  end if;
+  insert into public.driver_reports (driver_id, reporter_id, reporter_name, category, details)
+  values (p_driver_id, auth.uid(), nullif(btrim(coalesce(p_reporter_name, '')), ''), p_category, btrim(p_details))
+  returning id into v_report_id;
+  return v_report_id;
+end $$;
+
+create or replace function public.admin_set_driver_report_status(
+  p_report_id uuid,
+  p_status text,
+  p_admin_note text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  if p_status not in ('open', 'reviewing', 'resolved', 'dismissed') then
+    raise exception 'Invalid report status' using errcode = '23514';
+  end if;
+  update public.driver_reports
+     set status = p_status,
+         admin_note = nullif(btrim(coalesce(p_admin_note, '')), ''),
+         resolved_at = case when p_status in ('resolved', 'dismissed') then now() else null end,
+         updated_at = now()
+   where id = p_report_id;
+  if not found then
+    raise exception 'Report not found' using errcode = 'P0002';
+  end if;
+  return true;
+end $$;
+
+-- السائق يقرأ تحذيره ويعلّمه مقروءاً؛ لا يستطيع حذفه أو تعديل نصّه.
+create or replace function public.acknowledge_driver_warning(p_warning_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  update public.driver_warnings
+     set acknowledged_at = now()
+   where id = p_warning_id
+     and driver_id = auth.uid()
+     and acknowledged_at is null;
+  return found;
+end $$;
+
 -- صلاحيات التنفيذ: المكالمات من العملاء عبر authenticated فقط.
 revoke all on function public.is_admin() from public;
 revoke all on function public.accept_booking(uuid) from public;
@@ -926,6 +1065,9 @@ revoke all on function public.mark_booking_boarded(uuid) from public;
 revoke all on function public.admin_set_driver_status(uuid, text) from public;
 revoke all on function public.admin_set_driver_subscription(uuid, text, text, timestamptz, timestamptz, numeric, boolean, text) from public;
 revoke all on function public.admin_driver_accounts() from public;
+revoke all on function public.admin_add_driver_report(uuid, text, text, text) from public;
+revoke all on function public.admin_set_driver_report_status(uuid, text, text) from public;
+revoke all on function public.acknowledge_driver_warning(uuid) from public;
 
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.accept_booking(uuid) to authenticated;
@@ -942,6 +1084,9 @@ grant execute on function public.mark_booking_boarded(uuid) to authenticated;
 grant execute on function public.admin_set_driver_status(uuid, text) to authenticated;
 grant execute on function public.admin_set_driver_subscription(uuid, text, text, timestamptz, timestamptz, numeric, boolean, text) to authenticated;
 grant execute on function public.admin_driver_accounts() to authenticated;
+grant execute on function public.admin_add_driver_report(uuid, text, text, text) to authenticated;
+grant execute on function public.admin_set_driver_report_status(uuid, text, text) to authenticated;
+grant execute on function public.acknowledge_driver_warning(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 6. Column privileges that enforce "cannot change this column" rules
@@ -957,6 +1102,13 @@ revoke update on public.bookings from anon, authenticated;
 grant update (status) on public.bookings to authenticated;
 -- admin_access_granted لا يُمنح للعملاء؛ يُحدَّث فقط عبر grant_admin_message_access().
 
+-- التحذيرات والبلاغات: القراءة للسائق المعني وللمشرف، والإدراج عبر RPC/محفّز فقط.
+revoke all on public.driver_warnings from anon, authenticated;
+grant select on public.driver_warnings to authenticated;
+grant update (acknowledged_at) on public.driver_warnings to authenticated;
+revoke all on public.driver_reports from anon, authenticated;
+grant select on public.driver_reports to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 7. Row Level Security
 -- ---------------------------------------------------------------------------
@@ -968,6 +1120,8 @@ alter table public.bookings enable row level security;
 alter table public.booking_conditions enable row level security;
 alter table public.ratings enable row level security;
 alter table public.messages enable row level security;
+alter table public.driver_warnings enable row level security;
+alter table public.driver_reports enable row level security;
 
 -- users ---------------------------------------------------------------------
 drop policy if exists users_select_self_or_admin on public.users;
@@ -1216,6 +1370,24 @@ grant select, insert on public.messages to authenticated;
 
 -- منح صلاحية المشرف يتم عبر RPC مقفول بـ student_id = auth.uid()، لا عبر UPDATE مباشر.
 
+-- driver_warnings ------------------------------------------------------------
+drop policy if exists driver_warnings_owner_or_admin_select on public.driver_warnings;
+create policy driver_warnings_owner_or_admin_select on public.driver_warnings
+  for select to authenticated
+  using (driver_id = auth.uid() or public.is_admin());
+
+drop policy if exists driver_warnings_owner_acknowledge on public.driver_warnings;
+create policy driver_warnings_owner_acknowledge on public.driver_warnings
+  for update to authenticated
+  using (driver_id = auth.uid())
+  with check (driver_id = auth.uid());
+
+-- driver_reports -------------------------------------------------------------
+drop policy if exists driver_reports_owner_or_admin_select on public.driver_reports;
+create policy driver_reports_owner_or_admin_select on public.driver_reports
+  for select to authenticated
+  using (driver_id = auth.uid() or public.is_admin());
+
 -- ---------------------------------------------------------------------------
 -- 8. Storage buckets + policies
 -- ---------------------------------------------------------------------------
@@ -1305,7 +1477,10 @@ do $$
 declare
   v_table text;
 begin
-  foreach v_table in array array['driver_locations', 'bookings', 'trips', 'driver_profiles', 'messages'] loop
+  foreach v_table in array array[
+    'driver_locations', 'bookings', 'trips', 'driver_profiles', 'messages',
+    'ratings', 'driver_warnings', 'driver_reports'
+  ] loop
     if not exists (
       select 1 from pg_publication_tables
        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = v_table

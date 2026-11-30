@@ -9,13 +9,17 @@ import {
   CircleDollarSign,
   Clock3,
   CreditCard,
+  Eye,
+  EyeOff,
   FileImage,
   FileText,
+  Flag,
   MessageCircle,
   RefreshCw,
   Search,
   ShieldCheck,
   Star,
+  TriangleAlert,
   UserCog,
   UsersRound,
   X,
@@ -28,11 +32,14 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
   effectiveSubscriptionStatus,
   formatAmount,
+  formatRemainingDuration,
   formatSubscriptionDate,
+  remainingSubscriptionMs,
 } from "@/lib/subscriptions";
 import { getSupabase } from "@/lib/supabase";
 import type { Driver, DriverApplication, SubscriptionPlan } from "@/lib/types";
 import { useLamha } from "@/store/lamha-store";
+import { DriverReportsPanel } from "./DriverReports";
 import { RelativeTime } from "./RelativeTime";
 import {
   Badge,
@@ -41,6 +48,7 @@ import {
   Field,
   Modal,
   SectionTitle,
+  Stars,
   TextArea,
   cn,
 } from "./ui";
@@ -170,12 +178,22 @@ function ApplicationModal({
   );
 }
 
-/** بطاقة حساب سائق واحدة: اعتماد/إيقاف الحساب وإدارة خطّة الاشتراك ومدّتها. */
-function DriverAccountCard({ driver }: { driver: Driver }) {
-  const { setDriverAccountStatus, updateDriverSubscription } = useLamha();
+/** بطاقة سائق واحدة: البيانات العامة والمدة المتبقية أولاً، ثم باقي التفاصيل عند الطلب. */
+function DriverAccountCard({
+  driver,
+  onOpenReports,
+}: {
+  driver: Driver;
+  onOpenReports: (driverId: string) => void;
+}) {
+  const { setDriverAccountStatus, updateDriverSubscription, reports, warnings } = useLamha();
+  const [expanded, setExpanded] = useState(false);
   const [plan, setPlan] = useState<SubscriptionPlan>(driver.subscription?.plan ?? "free");
   const [amountInput, setAmountInput] = useState(
     String(driver.subscription?.amount ?? SUBSCRIPTION_PLANS[driver.subscription?.plan ?? "free"].amount),
+  );
+  const [durationInput, setDurationInput] = useState(
+    String(SUBSCRIPTION_PLANS[driver.subscription?.plan ?? "free"].days),
   );
   const [note, setNote] = useState(driver.subscription?.note ?? "");
   const [mounted, setMounted] = useState(false);
@@ -184,23 +202,38 @@ function DriverAccountCard({ driver }: { driver: Driver }) {
     setMounted(true);
   }, []);
   useEffect(() => {
-    setPlan(driver.subscription?.plan ?? "free");
+    const currentPlan = driver.subscription?.plan ?? "free";
+    setPlan(currentPlan);
     setNote(driver.subscription?.note ?? "");
     setAmountInput(
-      String(driver.subscription?.amount ?? SUBSCRIPTION_PLANS[driver.subscription?.plan ?? "free"].amount),
+      String(driver.subscription?.amount ?? SUBSCRIPTION_PLANS[currentPlan].amount),
     );
-  }, [driver.subscription?.plan, driver.subscription?.amount, driver.subscription?.note]);
+    const remaining = remainingSubscriptionMs(driver.subscription);
+    setDurationInput(
+      String(remaining > 0 ? Math.ceil(remaining / DAY_MS) : SUBSCRIPTION_PLANS[currentPlan].days),
+    );
+  }, [
+    driver.subscription?.plan,
+    driver.subscription?.amount,
+    driver.subscription?.note,
+    driver.subscription?.endDate,
+  ]);
 
   const changePlan = (next: SubscriptionPlan) => {
     setPlan(next);
     setAmountInput(String(SUBSCRIPTION_PLANS[next].amount));
+    setDurationInput(String(SUBSCRIPTION_PLANS[next].days));
   };
 
   const subscription = driver.subscription;
   const status = effectiveSubscriptionStatus(subscription);
+  const remaining = remainingSubscriptionMs(subscription);
   const endDate = subscription?.endDate ?? Date.now();
-  const daysLeft = Math.ceil((endDate - Date.now()) / DAY_MS);
   const suspendedAccount = driver.status === "suspended";
+  const reportCount = reports.filter((item) => item.driverId === driver.id).length;
+  const warningCount = warnings.filter(
+    (item) => item.driverId === driver.id && !item.acknowledgedAt,
+  ).length;
   const statusTone =
     status === "active" ? "success" : status === "trial" ? "info" : status === "expired" ? "danger" : "warning";
 
@@ -218,154 +251,222 @@ function DriverAccountCard({ driver }: { driver: Driver }) {
     });
   };
 
+  const applyPriceAndDuration = () => {
+    const days = Math.max(1, Math.round(Number(durationInput) || 0));
+    const nextStatus =
+      status === "suspended" ? "suspended" : plan === "free" ? "trial" : "active";
+    updateDriverSubscription(driver.id, {
+      plan,
+      note,
+      amount: Math.max(0, Number(amountInput) || 0),
+      endDate: Date.now() + days * DAY_MS,
+      status: nextStatus,
+    });
+  };
+
   return (
-    <article className="surface-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-900 text-lg text-white">
-            {driver.name.charAt(0)}
-          </span>
-          <div className="min-w-0">
-            <p className="title-3 truncate text-navy-900">{driver.name}</p>
-            <p className="caption-2 mt-1 truncate text-ink-muted">
-              {driver.vehicleModel} · <span dir="ltr">{driver.plate}</span>
-            </p>
-            <p className="caption-2 mt-1 truncate text-ink-muted" dir="ltr">{driver.email}</p>
-            <p className="caption-2 mt-1 truncate text-ink-muted" dir="ltr">{driver.phone}</p>
+    <article className="surface-card overflow-hidden">
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-900 text-lg text-white">
+              {driver.name.charAt(0)}
+            </span>
+            <div className="min-w-0">
+              <p className="title-3 truncate text-navy-900">{driver.name}</p>
+              <p className="caption-2 mt-1 truncate text-ink-muted">
+                {driver.vehicleModel} · <span dir="ltr">{driver.plate}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <Badge tone={suspendedAccount ? "danger" : driver.status === "approved" ? "success" : "warning"}>
+              {suspendedAccount ? "حساب موقوف" : driver.status === "approved" ? "حساب معتمد" : driver.status}
+            </Badge>
+            <Badge tone={statusTone as "success" | "info" | "danger" | "warning"}>
+              <CreditCard size={13} /> {mounted ? SUBSCRIPTION_STATUS_LABELS[status] : SUBSCRIPTION_STATUS_LABELS[subscription?.status ?? "none"]}
+            </Badge>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <Badge tone={suspendedAccount ? "danger" : driver.status === "approved" ? "success" : "warning"}>
-            {suspendedAccount ? "حساب موقوف" : driver.status === "approved" ? "حساب معتمد" : driver.status}
-          </Badge>
-          <Badge tone={statusTone as "success" | "info" | "danger" | "warning"}>
-            <CreditCard size={13} /> {mounted ? SUBSCRIPTION_STATUS_LABELS[status] : SUBSCRIPTION_STATUS_LABELS[subscription?.status ?? "none"]}
-          </Badge>
+
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-xl bg-soft p-3">
+            <p className="caption-3 text-ink-muted">المتبقي من الاشتراك</p>
+            <p className="caption-1 mt-1 font-semibold text-navy-900">
+              {mounted ? formatRemainingDuration(remaining) : "—"}
+            </p>
+          </div>
+          <div className="rounded-xl bg-soft p-3">
+            <p className="caption-3 text-ink-muted">تاريخ التسجيل</p>
+            <p className="caption-2 mt-1 text-ink">
+              {driver.registeredAt ? formatSubscriptionDate(driver.registeredAt) : "—"}
+            </p>
+          </div>
+          <div className="rounded-xl bg-soft p-3">
+            <p className="caption-3 text-ink-muted">التقييم</p>
+            <div className="mt-1">
+              <Stars value={driver.ratingAverage} count={driver.ratingCount} size={13} />
+            </div>
+          </div>
+          <div className="rounded-xl bg-soft p-3">
+            <p className="caption-3 text-ink-muted">الخطة</p>
+            <p className="caption-1 mt-1 text-ink">
+              {SUBSCRIPTION_PLANS[subscription?.plan ?? "free"].label}
+            </p>
+          </div>
+        </div>
+
+        {warningCount > 0 && (
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
+            <TriangleAlert size={17} className="mt-0.5 shrink-0 text-rose-700" />
+            <p className="caption-2 text-rose-900">
+              أُرسل تحذير إلى السائق لأن تقييمه أقل من نجمتين · {warningCount} تحذير غير مقروء.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setExpanded((value) => !value)}>
+            {expanded ? <EyeOff size={14} /> : <Eye size={14} />}
+            {expanded ? "إخفاء التفاصيل" : "الاطلاع على التفاصيل"}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => onOpenReports(driver.id)}>
+            <Flag size={14} /> الإبلاغات والشكاوى ({reportCount})
+          </Button>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-xl bg-soft p-3">
-          <p className="caption-3 text-ink-muted">الخطة</p>
-          <p className="caption-1 mt-1 text-ink">{SUBSCRIPTION_PLANS[subscription?.plan ?? "free"].label}</p>
-        </div>
-        <div className="rounded-xl bg-soft p-3">
-          <p className="caption-3 text-ink-muted">الانتهاء</p>
-          <p className="caption-2 mt-1 text-ink">{formatSubscriptionDate(endDate)}</p>
-        </div>
-        <div className="rounded-xl bg-soft p-3">
-          <p className="caption-3 text-ink-muted">المتبقي</p>
-          <p className="caption-1 mt-1 text-ink">{mounted ? `${Math.max(0, daysLeft)} يوم` : "—"}</p>
-        </div>
-        <div className="rounded-xl bg-soft p-3">
-          <p className="caption-3 text-ink-muted">المبلغ</p>
-          <p className="caption-1 mt-1 text-ink">{formatAmount(subscription?.amount ?? 0)}</p>
-        </div>
-      </div>
+      {expanded && (
+        <div className="border-t border-line bg-soft/40 p-4">
+          <div className="mb-3 grid gap-2 rounded-xl bg-white p-3 sm:grid-cols-2">
+            <p className="caption-2 text-ink-muted" dir="ltr">{driver.email}</p>
+            <p className="caption-2 text-ink-muted" dir="ltr">{driver.phone}</p>
+          </div>
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        <label className="flex flex-col gap-2">
-          <span className="caption-2 text-ink-muted">تغيير الخطة</span>
-          <select
-            value={plan}
-            onChange={(event) => changePlan(event.target.value as SubscriptionPlan)}
-            className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
-          >
-            {SUBSCRIPTION_PLAN_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {SUBSCRIPTION_PLANS[key].label} · {formatAmount(SUBSCRIPTION_PLANS[key].amount)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-2">
-          <span className="caption-2 text-ink-muted">ملاحظة إدارية</span>
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="مثال: خصم أو سبب الإيقاف"
-            className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
-          />
-        </label>
-        <label className="flex flex-col gap-2">
-          <span className="caption-2 text-ink-muted">المبلغ (₪)</span>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            dir="ltr"
-            value={amountInput}
-            onChange={(event) => setAmountInput(event.target.value)}
-            className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
-          />
-        </label>
-      </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="flex flex-col gap-2">
+              <span className="caption-2 text-ink-muted">تغيير الخطة</span>
+              <select
+                value={plan}
+                onChange={(event) => changePlan(event.target.value as SubscriptionPlan)}
+                className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
+              >
+                {SUBSCRIPTION_PLAN_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {SUBSCRIPTION_PLANS[key].label} · {formatAmount(SUBSCRIPTION_PLANS[key].amount)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className="caption-2 text-ink-muted">المدة (يوم)</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                dir="ltr"
+                value={durationInput}
+                onChange={(event) => setDurationInput(event.target.value)}
+                className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
+              />
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className="caption-2 text-ink-muted">المبلغ (₪)</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                dir="ltr"
+                value={amountInput}
+                onChange={(event) => setAmountInput(event.target.value)}
+                className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
+              />
+            </label>
+            <label className="flex flex-col gap-2 sm:col-span-3">
+              <span className="caption-2 text-ink-muted">ملاحظة إدارية</span>
+              <input
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="مثال: خصم أو سبب الإيقاف"
+                className="h-10 w-full rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
+              />
+            </label>
+          </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          onClick={() =>
-            updateDriverSubscription(driver.id, {
-              plan,
-              note,
-              amount: Math.max(0, Number(amountInput) || 0),
-            })
-          }
-        >
-          <CreditCard size={14} /> تطبيق الخطة
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => extend(30)}>
-          <CalendarDays size={14} /> +30 يوم
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => extend(365)}>
-          <CalendarDays size={14} /> +سنة
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() =>
-            updateDriverSubscription(driver.id, {
-              autoRenew: !subscription?.autoRenew,
-            })
-          }
-        >
-          <RefreshCw size={14} /> تجديد تلقائي: {subscription?.autoRenew ? "نعم" : "لا"}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() =>
-            updateDriverSubscription(driver.id, {
-              status: status === "suspended" ? (subscription?.plan === "free" ? "trial" : "active") : "suspended",
-            })
-          }
-        >
-          {status === "suspended" ? <Check size={14} /> : <Ban size={14} />}
-          {status === "suspended" ? "تفعيل الاشتراك" : "إيقاف الاشتراك"}
-        </Button>
-        <Button
-          size="sm"
-          variant={suspendedAccount ? "primary" : "danger"}
-          onClick={() => setDriverAccountStatus(driver.id, suspendedAccount ? "approved" : "suspended")}
-        >
-          <UserCog size={14} /> {suspendedAccount ? "إعادة الحساب للعمل" : "إيقاف الحساب"}
-        </Button>
-      </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={applyPriceAndDuration}>
+              <CreditCard size={14} /> تطبيق السعر والمدة
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => extend(30)}>
+              <CalendarDays size={14} /> +30 يوم
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => extend(365)}>
+              <CalendarDays size={14} /> +سنة
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                updateDriverSubscription(driver.id, {
+                  autoRenew: !subscription?.autoRenew,
+                })
+              }
+            >
+              <RefreshCw size={14} /> تجديد تلقائي: {subscription?.autoRenew ? "نعم" : "لا"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                updateDriverSubscription(driver.id, {
+                  status: status === "suspended" ? (subscription?.plan === "free" ? "trial" : "active") : "suspended",
+                })
+              }
+            >
+              {status === "suspended" ? <Check size={14} /> : <Ban size={14} />}
+              {status === "suspended" ? "تفعيل الاشتراك" : "إيقاف الاشتراك"}
+            </Button>
+            <Button
+              size="sm"
+              variant={suspendedAccount ? "primary" : "danger"}
+              onClick={() => setDriverAccountStatus(driver.id, suspendedAccount ? "approved" : "suspended")}
+            >
+              <UserCog size={14} /> {suspendedAccount ? "إعادة الحساب للعمل" : "إيقاف الحساب"}
+            </Button>
+          </div>
 
-      {subscription?.note && (
-        <p className="caption-2 mt-3 rounded-lg bg-amber-50 p-2 text-amber-900">{subscription.note}</p>
+          <p className="caption-2 mt-3 text-ink-muted">
+            انتهاء الاشتراك الحالي: {subscription ? formatSubscriptionDate(endDate) : "—"} · المبلغ الحالي: {formatAmount(subscription?.amount ?? 0)}
+          </p>
+          {subscription?.note && (
+            <p className="caption-2 mt-2 rounded-lg bg-amber-50 p-2 text-amber-900">{subscription.note}</p>
+          )}
+        </div>
       )}
     </article>
   );
 }
 
 export function AdminPanel() {
-  const { applications, drivers, ratings, trips, bookings, messages, students } = useLamha();
+  const {
+    applications,
+    drivers,
+    ratings,
+    trips,
+    bookings,
+    messages,
+    students,
+    reports,
+    warnings,
+  } = useLamha();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [reportDriverId, setReportDriverId] = useState<string | null>(drivers[0]?.id ?? null);
+  const [reportsModalDriverId, setReportsModalDriverId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  const now = Date.now();
   const pending = applications.filter((item) => item.status === "pending");
   const activeApplication = applications.find((item) => item.id === selected);
   const averageRating =
@@ -373,18 +474,20 @@ export function AdminPanel() {
   const grantedBookings = bookings.filter((booking) => booking.adminAccessGranted);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredDrivers = drivers.filter((driver) =>
-    [driver.name, driver.email, driver.phone, driver.plate].some((value) =>
-      value.toLowerCase().includes(normalizedQuery),
-    ),
-  );
+  const filteredDrivers = drivers
+    .filter((driver) =>
+      [driver.name, driver.email, driver.phone, driver.plate].some((value) =>
+        value.toLowerCase().includes(normalizedQuery),
+      ),
+    )
+    .sort((a, b) => remainingSubscriptionMs(b.subscription, now) - remainingSubscriptionMs(a.subscription, now));
+  const unreadWarnings = warnings.filter((item) => !item.acknowledgedAt).length;
 
   const subscriptionStates = drivers.map((driver) => ({
     status: effectiveSubscriptionStatus(driver.subscription),
     endDate: driver.subscription?.endDate ?? 0,
     amount: driver.subscription?.amount ?? 0,
   }));
-  const now = Date.now();
   const activeSubscriptions = subscriptionStates.filter((item) => item.status === "active").length;
   const expiringSoon = subscriptionStates.filter(
     (item) =>
@@ -494,7 +597,10 @@ export function AdminPanel() {
       <section>
         <SectionTitle
           title="حسابات السائقين والاشتراكات"
-          subtitle="لكل سائق: حالة الحساب والخطة وتاريخ الانتهاء، مع تعديل السعر والمدة وإيقاف الحساب أو الاشتراك."
+          subtitle={
+            `البيانات العامة والمدة المتبقية تظهر أولاً، والسائقون مرتبون من الأطول مدةً إلى الأقصر.` +
+            (unreadWarnings > 0 ? ` هناك ${unreadWarnings} تحذير منخفض التقييم بانتظار المراجعة.` : "")
+          }
         />
 
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -534,10 +640,47 @@ export function AdminPanel() {
         ) : (
           <div className="mt-3 space-y-3">
             {filteredDrivers.map((driver) => (
-              <DriverAccountCard key={driver.id} driver={driver} />
+              <DriverAccountCard
+                key={driver.id}
+                driver={driver}
+                onOpenReports={setReportsModalDriverId}
+              />
             ))}
           </div>
         )}
+      </section>
+
+      <section>
+        <SectionTitle
+          title="الإبلاغات والشكاوى"
+          subtitle="صفحة لكل سائق: سجّل بلاغاً أو شكوى، تابع حالتها، واطّلع على ما يصله السائق."
+        />
+        <label className="field-row mt-3">
+          <Flag size={16} className="text-ink-muted" />
+          <select
+            value={reportDriverId ?? ""}
+            onChange={(event) => setReportDriverId(event.target.value || null)}
+            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+          >
+            <option value="">اختر سائقاً</option>
+            {drivers.map((driver) => (
+              <option key={driver.id} value={driver.id}>
+                {driver.name} ({reports.filter((item) => item.driverId === driver.id).length} بلاغ)
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-3">
+          {reportDriverId ? (
+            <DriverReportsPanel driverId={reportDriverId} />
+          ) : (
+            <EmptyState
+              icon={<Flag size={28} />}
+              title="اختر سائقاً لعرض صفحته"
+              detail="تظهر بعد الاختيار كل البلاغات المسجّلة ضده ونموذج إضافة بلاغ جديد."
+            />
+          )}
+        </div>
       </section>
 
       <section>
@@ -594,6 +737,17 @@ export function AdminPanel() {
 
       {activeApplication && (
         <ApplicationModal application={activeApplication} onClose={() => setSelected(null)} />
+      )}
+
+      {reportsModalDriverId && (
+        <Modal
+          open
+          onClose={() => setReportsModalDriverId(null)}
+          title={`الإبلاغات والشكاوى · ${drivers.find((item) => item.id === reportsModalDriverId)?.name ?? "سائق"}`}
+          wide
+        >
+          <DriverReportsPanel driverId={reportsModalDriverId} />
+        </Modal>
       )}
     </div>
   );

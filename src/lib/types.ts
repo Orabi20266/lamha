@@ -28,6 +28,41 @@ export interface DriverSubscription {
   note?: string;
   updatedAt: number;
 }
+
+export type DriverReportCategory =
+  | "late"
+  | "unsafe"
+  | "behavior"
+  | "cleanliness"
+  | "other";
+
+export type DriverReportStatus = "open" | "reviewing" | "resolved" | "dismissed";
+
+/** بلاغ أو شكوى تُسجّل ضد سائق وتظهر له وللمشرف. */
+export interface DriverReport {
+  id: string;
+  driverId: string;
+  category: DriverReportCategory;
+  details: string;
+  reporterName?: string;
+  bookingId?: string;
+  status: DriverReportStatus;
+  adminNote?: string;
+  createdAt: number;
+  updatedAt: number;
+  resolvedAt?: number;
+}
+
+/** رسالة تحذير تصل إلى السائق عندما يقل متوسط تقييمه عن نجمتين. */
+export interface DriverWarning {
+  id: string;
+  driverId: string;
+  message: string;
+  ratingId?: string;
+  createdAt: number;
+  acknowledgedAt?: number;
+}
+
 export type TripStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
 
 export interface GeoPoint {
@@ -70,6 +105,8 @@ export interface Driver {
   availableSeats: number;
   ratingAverage: number;
   ratingCount: number;
+  /** تاريخ تسجيل السائق في لمحة (milliseconds). */
+  registeredAt?: number;
   status: DriverVerification;
   /** اشتراك السائق الذي يديره المشرف (الخطة، الانتهاء، الحالة). */
   subscription?: DriverSubscription;

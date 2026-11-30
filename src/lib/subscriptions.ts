@@ -56,6 +56,22 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus | "none", str
   suspended: "موقوف",
 };
 
+/** القيمة المتبقية بالمللي ثانية؛ سالبة للاشتراك المنتهي، وتُستخدم للترتيب. */
+export function remainingSubscriptionMs(
+  subscription: DriverSubscription | undefined,
+  now = Date.now(),
+) {
+  return subscription ? subscription.endDate - now : 0;
+}
+
+export function formatRemainingDuration(milliseconds: number) {
+  if (milliseconds <= 0) return "منتهية";
+  const days = Math.floor(milliseconds / DAY_MS);
+  const hours = Math.floor((milliseconds % DAY_MS) / (60 * 60 * 1000));
+  if (days > 0) return `${days} يوم${hours > 0 ? ` و${hours} ساعة` : ""}`;
+  return `${Math.max(1, hours)} ساعة`;
+}
+
 export function formatSubscriptionDate(timestamp: number) {
   return new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" }).format(
     timestamp,

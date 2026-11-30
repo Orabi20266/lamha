@@ -3,6 +3,8 @@
 import { UNIVERSITY_LOCATION } from "./geo";
 import { getSupabase } from "./supabase";
 import type {
+  DriverReportCategory,
+  DriverReportStatus,
   DriverSubscription,
   DriverVerification,
   GeoPoint,
@@ -42,6 +44,36 @@ export const liveSetDriverSubscription = (driverId: string, subscription: Driver
     p_auto_renew: subscription.autoRenew,
     p_note: subscription.note ?? null,
   });
+
+/** المشرف يسجّل بلاغاً أو شكوى ضد سائق؛ الدالة تتحقق من is_admin(). */
+export const liveAddDriverReport = (input: {
+  driverId: string;
+  category: DriverReportCategory;
+  details: string;
+  reporterName?: string;
+}) =>
+  rpc("admin_add_driver_report", {
+    p_driver_id: input.driverId,
+    p_category: input.category,
+    p_details: input.details,
+    p_reporter_name: input.reporterName ?? null,
+  });
+
+/** المشرف يحدّث حالة البلاغ؛ الدالة تتحقق من is_admin(). */
+export const liveSetDriverReportStatus = (
+  reportId: string,
+  status: DriverReportStatus,
+  adminNote?: string,
+) =>
+  rpc("admin_set_driver_report_status", {
+    p_report_id: reportId,
+    p_status: status,
+    p_admin_note: adminNote ?? null,
+  });
+
+/** السائق وحده يعلّم تحذير انخفاض التقييم أنه مقروء. */
+export const liveAcknowledgeDriverWarning = (warningId: string) =>
+  rpc("acknowledge_driver_warning", { p_warning_id: warningId });
 
 /** السائق وحده يحدّد سعر الرحلة وموعدها للحجز الذي قبلَه. */
 export const liveUpdateBookingTrip = (
