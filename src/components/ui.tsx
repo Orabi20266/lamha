@@ -2,11 +2,13 @@
 
 import {
   useEffect,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, Info, Star, TriangleAlert, X } from "lucide-react";
 import { useLamha } from "@/store/lamha-store";
 
@@ -119,6 +121,9 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (event: KeyboardEvent) => {
@@ -132,9 +137,10 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  // البوتوم شيت يقيّد أي عنصر fixed بداخله؛ النافذة تُرسم في body ليبقى زر التأكيد ظاهراً.
+  return createPortal(
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/40 p-4 backdrop-blur-sm"
       onMouseDown={(event) => {
@@ -163,7 +169,8 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto pb-3">{children}</div>
         {footer && <div className="shrink-0 border-t border-line pt-3">{footer}</div>}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
