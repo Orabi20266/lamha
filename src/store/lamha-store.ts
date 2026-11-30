@@ -138,6 +138,7 @@ interface LamhaStore {
     driverId: string,
     conditions: QuickConditionKey[],
     customNote: string,
+    fare: number,
   ) => string | null;
   sendMessage: (bookingId: string, body: string) => boolean;
   grantAdminAccess: (bookingId: string) => void;
@@ -208,8 +209,8 @@ const initialState = {
   currentDriverId: CURRENT_DRIVER_ID,
   myLocation: null as GeoPoint | null,
   myLocationAccurate: false,
-  pickup: demoStudents[0].location,
-  pickupLabel: "موقعي الحالي، سكن الطلبة",
+  pickup: demoStudents.find((item) => item.id === CURRENT_STUDENT_ID)?.location ?? demoStudents[0].location,
+  pickupLabel: "موقعي الحالي",
   destination: UNIVERSITY_LOCATION as GeoPoint | null,
   destinationLabel: "جامعة بيرزيت، المبنى الأكاديمي",
   selectedDriverId: null as string | null,
@@ -368,7 +369,17 @@ export const useLamha = create<LamhaStore>((set, get) => ({
     if (driverId) next.currentDriverId = driverId;
     set(next);
   },
-  setLiveData: (data) => set((current) => ({ ...current, ...data })),
+  setLiveData: (data) =>
+    set((current) => {
+      const next = { ...current, ...data };
+      // الوضع الفعلي: موقع الطالب القادم من الخلفية هو نقطة الانطلاق الافتراضية
+      // ما دام الطالب لم يختر موقعاً آخر ولم يُطبّق موقعه عبر GPS بعد.
+      if (current.pickupLabel === "موقعي الحالي" && !current.myLocationAccurate && data.students) {
+        const me = data.students.find((item) => item.id === next.currentStudentId);
+        if (me) next.pickup = me.location;
+      }
+      return next;
+    }),
 
   pushToast: (title, detail, tone) => {
     const toast: Toast = { id: makeId("toast"), title, detail, tone, createdAt: Date.now() };
@@ -377,7 +388,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
   dismissToast: (id) =>
     set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
 
-  bookDriver: (driverId, conditions, customNote) => {
+  bookDriver: (driverId, conditions, customNote, fare) => {
     const state = get();
     const driver = state.drivers.find((item) => item.id === driverId);
     if (!driver || driver.availableSeats <= 0 || !driver.isOnline || driver.status !== "approved") {
@@ -386,6 +397,11 @@ export const useLamha = create<LamhaStore>((set, get) => ({
     }
     if (!state.pickup || !state.destination) {
       state.pushToast("حدّد المسار أولاً", "اختر موقع الانطلاق والوجهة قبل الحجز.", "error");
+      return null;
+    }
+    const proposedFare = Math.round(Number(fare) * 100) / 100;
+    if (!Number.isFinite(proposedFare) || proposedFare <= 0) {
+      state.pushToast("تحقق من السعر", "أدخل سعراً صحيحاً أكبر من صفر قبل الحجز.", "error");
       return null;
     }
     const bookingId = makeId("booking");
@@ -401,7 +417,8 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       conditions,
       customNote: customNote.trim(),
       distanceMeters: tripDistance,
-      fare: fareFromMeters(tripDistance),
+      proposedFare,
+      fare: proposedFare,
       status: "pending_approval",
       createdAt: Date.now(),
     };
@@ -508,7 +525,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
   setBookingFare: (bookingId, fare) => {
     const state = get();
     const booking = state.bookings.find((item) => item.id === bookingId);
-    if (!booking || booking.status !== "accepted") return;
+    if (!booking || (booking.status !== "pending_approval" && booking.status !== "accepted")) return;
     const value = Math.round(Number(fare) * 100) / 100;
     if (!Number.isFinite(value) || value < 0 || value === booking.fare) return;
     set((current) => ({
@@ -742,6 +759,7 @@ export const useLamha = create<LamhaStore>((set, get) => ({
       conditions: ["ac_on", "quiet_ride"],
       customNote: "هل يمكنك الانتظار عشر دقائق عند بوابة السكن؟",
       distanceMeters: demoDistance,
+      proposedFare: fareFromMeters(demoDistance),
       fare: fareFromMeters(demoDistance),
       status: "pending_approval",
       createdAt: Date.now(),

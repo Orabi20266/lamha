@@ -170,10 +170,12 @@ alter table public.bookings add column if not exists pickup_label text;
 alter table public.bookings add column if not exists destination_label text;
 alter table public.bookings add column if not exists distance_meters double precision not null default 0;
 alter table public.bookings add column if not exists fare numeric(10, 2) not null default 0;
+alter table public.bookings add column if not exists proposed_fare numeric(10, 2);
 alter table public.bookings add column if not exists admin_access_granted boolean not null default false;
 -- السائق يحدّد السعر والموعد، ولحظة صعود الطالب توقف تتبّع موقعه المباشر.
 alter table public.bookings add column if not exists scheduled_at timestamptz;
 alter table public.bookings add column if not exists boarded_at timestamptz;
+update public.bookings set proposed_fare = fare where proposed_fare is null;
 
 create table if not exists public.booking_conditions (
   id            uuid primary key default gen_random_uuid(),
@@ -502,7 +504,7 @@ begin
   );
 end $$;
 
--- تحديث السعر والموعد من السائق مالك الحجز المقبول فقط.
+-- تحديث السعر والموعد من السائق مالك الحجز، قبل القبول أو بعده.
 create or replace function public.update_booking_trip(
   p_booking_id uuid,
   p_fare numeric default null,
@@ -526,9 +528,12 @@ begin
          scheduled_at = coalesce(p_scheduled_at, b.scheduled_at)
    where b.id = p_booking_id
      and b.driver_id = v_uid
-     and b.status = 'accepted'::public.booking_status;
+     and b.status in (
+       'pending_approval'::public.booking_status,
+       'accepted'::public.booking_status
+     );
   if not found then
-    raise exception 'You do not own this accepted booking' using errcode = '42501';
+    raise exception 'You do not own this booking' using errcode = '42501';
   end if;
   return true;
 end $$;

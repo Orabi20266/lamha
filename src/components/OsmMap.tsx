@@ -16,6 +16,7 @@ import type { GeoPoint } from "@/lib/types";
 import { wazeDirectionsUrl, wazeMapUrl } from "@/lib/waze";
 import { useLamha } from "@/store/lamha-store";
 import { MapControls } from "./MapControls";
+import { MapSearch } from "./MapSearch";
 
 export type MapMarkerKind = "driver" | "student" | "pickup" | "destination";
 
@@ -337,12 +338,7 @@ export function OsmMap({
           </button>
         </div>
       )}
-      {pickingTarget && !error && (
-        <div className="absolute right-4 top-28 z-30 rounded-xl bg-navy-900 px-4 py-3 text-sm text-on-accent shadow-pop">
-          انقر على أي نقطة في الخريطة لتحديد {pickingTarget === "pickup" ? "موقع الانطلاق" : "الوجهة"}
-          <span className="caption-5 mt-1 block text-slate-300">خريطة OpenStreetMap · معالم قريبة · مجاني بلا مفتاح</span>
-        </div>
-      )}
+      {role === "student" && !error && <MapSearch />}
       <MapControls
         onZoomIn={() => zoomBy(1)}
         onZoomOut={() => zoomBy(-1)}

@@ -127,6 +127,9 @@ export interface Booking {
   conditions: QuickConditionKey[];
   customNote: string;
   distanceMeters: number;
+  /** السعر المقترح الذي يحدّده الطالب قبل إرسال الطلب. */
+  proposedFare?: number;
+  /** السعر الحالي للرحلة؛ يبدأ باقتراح الطالب ويمكن للسائق تعديله. */
   fare: number;
   /** الموعد الذي يحدّده السائق للرحلة (وقتياً بالمللي ثانية). */
   scheduledAt?: number;

@@ -75,7 +75,7 @@ export const liveSetDriverReportStatus = (
 export const liveAcknowledgeDriverWarning = (warningId: string) =>
   rpc("acknowledge_driver_warning", { p_warning_id: warningId });
 
-/** السائق وحده يحدّد سعر الرحلة وموعدها للحجز الذي قبلَه. */
+/** السائق مالك الحجز يعدّل السعر والموعد قبل القبول أو بعده. */
 export const liveUpdateBookingTrip = (
   bookingId: string,
   update: { fare?: number; scheduledAt?: number },
@@ -116,6 +116,7 @@ export async function liveInsertBooking(input: {
       pickup_label: input.pickupLabel,
       destination_label: input.destinationLabel,
       distance_meters: input.distanceMeters,
+      proposed_fare: input.fare,
       fare: input.fare,
       status: "pending_approval",
     })

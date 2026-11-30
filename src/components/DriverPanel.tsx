@@ -216,6 +216,73 @@ function PassengerCard({ booking, student }: { booking: Booking; student?: Stude
   );
 }
 
+/** طلب وارد: يعرض سعر الطالب ويسمح للسائق بتعديله قبل قبول الطلب. */
+function IncomingRequestCard({ booking, student }: { booking: Booking; student?: Student }) {
+  const { setBookingFare, acceptBooking, rejectBooking } = useLamha();
+  const [fareText, setFareText] = useState(String(booking.fare));
+  useEffect(() => {
+    setFareText(String(booking.fare));
+  }, [booking.fare]);
+
+  const proposedFare = booking.proposedFare ?? booking.fare;
+  const edited = Math.abs(booking.fare - proposedFare) > 0.001;
+
+  return (
+    <article className="surface-card border-emerald-200 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="title-3 text-ink">{student?.name ?? "طالب"}</p>
+          <p className="caption-2 mt-1 text-ink-muted">{student?.college} · <RelativeTime timestamp={booking.createdAt} /></p>
+        </div>
+        <Badge tone="warning"><Clock3 size={13} /> بانتظار ردّك</Badge>
+      </div>
+
+      <div className="mt-3 space-y-1.5">
+        <p className="caption-2 flex items-start gap-2 text-ink"><MapPin size={15} className="mt-0.5 shrink-0 text-sky-600" /> {booking.pickupLabel}</p>
+        <p className="caption-2 flex items-start gap-2 text-ink"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-600" /> {booking.destinationLabel}</p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <Badge tone="info"><Route size={13} /> {formatDistance(booking.distanceMeters)}</Badge>
+        <Badge tone="neutral">سعر الطالب: {formatFare(proposedFare)}</Badge>
+        {edited && <Badge tone="success">السعر المعدّل: {formatFare(booking.fare)}</Badge>}
+      </div>
+
+      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <label className="caption-2 mb-1.5 flex items-center gap-1.5 text-emerald-900" htmlFor={`request-fare-${booking.id}`}>
+          <Wallet size={14} /> عدّل السعر قبل القبول (₪)
+        </label>
+        <div className="flex gap-1.5" dir="ltr">
+          <input
+            id={`request-fare-${booking.id}`}
+            type="number"
+            min="0"
+            step="0.5"
+            value={fareText}
+            onChange={(event) => setFareText(event.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-white px-2 text-sm text-ink outline-none focus:border-emerald-600"
+          />
+          <Button size="sm" onClick={() => setBookingFare(booking.id, Number(fareText))}>حفظ</Button>
+        </div>
+        <p className="caption-3 mt-1.5 text-emerald-800">
+          بإمكانك قبول السعر كما أرسله الطالب أو تعديله ثم قبول الطلب.
+        </p>
+      </div>
+
+      <div className="mt-3"><ConditionsBlock conditions={booking.conditions} note={booking.customNote} /></div>
+
+      <div className="mt-4 flex gap-2">
+        <Button size="sm" className="flex-1" onClick={() => acceptBooking(booking.id)}>
+          <Check size={16} /> قبول الطلب
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => rejectBooking(booking.id)}>
+          <X size={16} /> رفض
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 export function DriverPanel() {
   const {
     drivers,
@@ -223,8 +290,6 @@ export function DriverPanel() {
     bookings,
     setDriverOnline,
     setAvailableSeats,
-    acceptBooking,
-    rejectBooking,
     completeTripForDriver,
     addDemoRequest,
     fillDriverSeats,
@@ -388,37 +453,13 @@ export function DriverPanel() {
             />
           ) : (
             <div className="space-y-3">
-              {incoming.map((booking) => {
-                const student = students.find((item) => item.id === booking.studentId);
-                return (
-                  <article key={booking.id} className="surface-card border-emerald-200 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="title-3 text-ink">{student?.name ?? "طالب"}</p>
-                        <p className="caption-2 mt-1 text-ink-muted">{student?.college} · <RelativeTime timestamp={booking.createdAt} /></p>
-                      </div>
-                      <Badge tone="warning"><Clock3 size={13} /> بانتظار ردّك</Badge>
-                    </div>
-                    <div className="mt-3 space-y-1.5">
-                      <p className="caption-2 flex items-start gap-2 text-ink"><MapPin size={15} className="mt-0.5 shrink-0 text-sky-600" /> {booking.pickupLabel}</p>
-                      <p className="caption-2 flex items-start gap-2 text-ink"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-600" /> {booking.destinationLabel}</p>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <Badge tone="info"><Route size={13} /> {formatDistance(booking.distanceMeters)}</Badge>
-                      <Badge tone="success"><Wallet size={13} /> {formatFare(booking.fare)}</Badge>
-                    </div>
-                    <div className="mt-3"><ConditionsBlock conditions={booking.conditions} note={booking.customNote} /></div>
-                    <div className="mt-4 flex gap-2">
-                      <Button size="sm" className="flex-1" onClick={() => acceptBooking(booking.id)}>
-                        <Check size={16} /> قبول الطلب
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => rejectBooking(booking.id)}>
-                        <X size={16} /> رفض
-                      </Button>
-                    </div>
-                  </article>
-                );
-              })}
+              {incoming.map((booking) => (
+                <IncomingRequestCard
+                  key={booking.id}
+                  booking={booking}
+                  student={students.find((item) => item.id === booking.studentId)}
+                />
+              ))}
             </div>
           )}
         </section>

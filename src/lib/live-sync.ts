@@ -172,6 +172,9 @@ function mapBooking(
       .map((item) => item.condition_key as QuickConditionKey),
     customNote: bookingConditions.find((item) => item.condition_key === "custom")?.custom_note ?? "",
     distanceMeters: Number(row.distance_meters ?? 0),
+    proposedFare: row.proposed_fare
+      ? Number(row.proposed_fare)
+      : Number(row.fare ?? 0),
     fare: Number(row.fare ?? 0),
     scheduledAt: row.scheduled_at ? toMillis(row.scheduled_at) : undefined,
     boardedAt: row.boarded_at ? toMillis(row.boarded_at) : undefined,

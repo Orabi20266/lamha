@@ -62,11 +62,7 @@ export function AppShell() {
       if (cancelled) return;
       const state = useLamha.getState();
       state.setMyLocation(point, accurate);
-      if (
-        accurate &&
-        state.role === "student" &&
-        state.pickupLabel === "موقعي الحالي، سكن الطلبة"
-      ) {
+      if (accurate && state.role === "student" && state.pickupLabel === "موقعي الحالي") {
         state.setPickup(point, "موقعي الحالي عبر GPS");
       }
     });
