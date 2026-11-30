@@ -1,5 +1,5 @@
-:HL["/lamha/_next/static/chunks/0030m58yudvv3.css","style"]
+:HL["/lamha/_next/static/chunks/258s9nc_krv5h.css","style"]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":{"n":"id","t":"d","k":"drv-2","s":[]},"h":96,"c":"$Q3"}]]
 1:[["children",{"s":"driver","h":96,"c":"$Q2"}]]
-0:{"b":"ksV0Jv58VQ7Q0NW8cN4VS","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"Fyk-gjp1qpmSq-DB1rh_Y","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
